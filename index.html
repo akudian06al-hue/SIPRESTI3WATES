@@ -14,8 +14,6 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- SheetJS (XLSX) untuk Import & Export Excel -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- Supabase JS v2 SDK untuk Database Cloud -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <style>
     body {
@@ -323,6 +321,7 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Project URL</label>
           <input type="url" id="cfg-sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co"
             class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-600 outline-none" />
+          <p class="text-[10px] text-slate-400 mt-1">Gunakan URL dasar proyek (<code class="font-mono">https://&lt;id&gt;.supabase.co</code>), bukan URL halaman dashboard Supabase.</p>
         </div>
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Anon / Publishable Key</label>
@@ -363,6 +362,16 @@
     const SUPABASE_TABLE = 'sipresti_state';
     const SUPABASE_DOC_ID = 'smpn3wates_main';
 
+    function normalizeSupabaseProjectUrl(rawUrl) {
+      const trimmed = (rawUrl || '').trim().replace(/\/+$/, '');
+      const match = trimmed.match(/^(https:\/\/[a-zA-Z0-9-]+\.supabase\.co)/i);
+      return match ? match[1] : trimmed;
+    }
+
+    function isValidSupabaseProjectUrl(url) {
+      return /^https:\/\/[a-zA-Z0-9-]+\.supabase\.co$/i.test((url || '').trim());
+    }
+
     function getActiveSupabaseCredentials() {
       let savedCfg = null;
       try {
@@ -372,38 +381,94 @@
         savedCfg = null;
       }
 
-      const url = (savedCfg && savedCfg.url && savedCfg.url.trim()) ? savedCfg.url.trim() : SUPABASE_URL;
+      const rawUrl = (savedCfg && savedCfg.url && savedCfg.url.trim()) ? savedCfg.url.trim() : SUPABASE_URL;
+      const normalizedUrl = normalizeSupabaseProjectUrl(rawUrl);
       const key = (savedCfg && savedCfg.key && savedCfg.key.trim()) ? savedCfg.key.trim() : SUPABASE_ANON_KEY;
 
       const isConfigured = Boolean(
-        window.supabase &&
-        url &&
-        !url.includes('GANTI_DENGAN_') &&
-        url.startsWith('https://') &&
+        normalizedUrl &&
+        !normalizedUrl.includes('GANTI_DENGAN_') &&
+        isValidSupabaseProjectUrl(normalizedUrl) &&
         key &&
-        !key.includes('GANTI_DENGAN_')
+        !key.includes('GANTI_DENGAN_') &&
+        key.length >= 20
       );
 
-      return { url, key, isConfigured };
+      return { url: normalizedUrl, key, isConfigured };
     }
 
-    let activeSbUrl = '';
-    let activeSbKey = '';
-    let supabaseClient = null;
+    function isSupabaseReady() {
+      return getActiveSupabaseCredentials().isConfigured;
+    }
 
-    function rebuildSupabaseClient() {
+    async function safeSupabaseRequest(pathWithQuery, options = {}) {
       const creds = getActiveSupabaseCredentials();
-      activeSbUrl = creds.url;
-      activeSbKey = creds.key;
-      if (creds.isConfigured) {
-        supabaseClient = window.supabase.createClient(creds.url, creds.key);
-      } else {
-        supabaseClient = null;
+      if (!creds.isConfigured) {
+        return { ok: false, data: null, errorMessage: 'Kredensial Supabase belum diatur' };
       }
-      return Boolean(supabaseClient);
-    }
 
-    rebuildSupabaseClient();
+      const endpoint = `${creds.url}/rest/v1/${pathWithQuery.replace(/^\/+/, '')}`;
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          ...options,
+          headers: {
+            'apikey': creds.key,
+            'Authorization': `Bearer ${creds.key}`,
+            'Content-Type': 'application/json',
+            ...(options.headers || {})
+          }
+        });
+      } catch (netErr) {
+        return {
+          ok: false,
+          data: null,
+          errorMessage: (netErr && netErr.message) ? String(netErr.message) : 'Gagal terhubung ke server Supabase'
+        };
+      }
+
+      let rawText = '';
+      try {
+        rawText = await response.text();
+      } catch (readErr) {
+        return {
+          ok: false,
+          data: null,
+          errorMessage: 'Gagal membaca respons dari server Supabase'
+        };
+      }
+
+      const trimmedText = (rawText || '').trim();
+      let parsedBody = null;
+
+      if (trimmedText) {
+        if (trimmedText.startsWith('<')) {
+          return {
+            ok: false,
+            data: null,
+            errorMessage: 'Server mengembalikan halaman HTML (periksa Project URL Supabase)'
+          };
+        }
+        try {
+          parsedBody = JSON.parse(trimmedText);
+        } catch (parseErr) {
+          return {
+            ok: false,
+            data: null,
+            errorMessage: `Respons bukan JSON valid (HTTP ${response.status})`
+          };
+        }
+      }
+
+      if (!response.ok) {
+        const apiMsg = (parsedBody && (parsedBody.message || parsedBody.error || parsedBody.hint))
+          ? String(parsedBody.message || parsedBody.error || parsedBody.hint)
+          : `HTTP ${response.status}`;
+        return { ok: false, data: parsedBody, errorMessage: apiMsg };
+      }
+
+      return { ok: true, data: parsedBody, errorMessage: null };
+    }
 
     let currentUser = null;
     let currentPage = 'dashboard';
@@ -443,30 +508,28 @@
     }
 
     async function applySupabaseConfigAndSync(urlVal, keyVal, closeAfter = true) {
-      const cleanUrl = (urlVal || '').trim().replace(/\/+$/, '');
+      const cleanUrl = normalizeSupabaseProjectUrl(urlVal);
       const cleanKey = (keyVal || '').trim();
 
-      if (!cleanUrl || !cleanKey) {
+      if (!cleanUrl && !cleanKey) {
         localStorage.removeItem(SB_CONFIG_STORAGE_KEY);
-        rebuildSupabaseClient();
         updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
         showToast('Konfigurasi cloud dikosongkan. Aplikasi berjalan dalam Mode Lokal.', 'info');
         if (closeAfter) closeCloudConfigModal();
         return;
       }
 
-      if (!cleanUrl.startsWith('https://')) {
-        showToast('Project URL Supabase harus diawali dengan https://', 'error');
+      if (!isValidSupabaseProjectUrl(cleanUrl)) {
+        showToast('Format Project URL harus https://<id-proyek>.supabase.co (bukan link dashboard).', 'error');
+        return;
+      }
+
+      if (!cleanKey || cleanKey.length < 20) {
+        showToast('Supabase Anon / Publishable Key tidak valid atau terlalu pendek.', 'error');
         return;
       }
 
       localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: cleanUrl, key: cleanKey }));
-      const ready = rebuildSupabaseClient();
-      if (!ready) {
-        showToast('SDK Supabase belum termuat atau kredensial tidak valid.', 'error');
-        return;
-      }
-
       updateCloudSyncBadge('Menghubungkan...', 'bg-blue-500');
       await pullFromSupabase();
       if (closeAfter) closeCloudConfigModal();
@@ -614,47 +677,52 @@
     }
 
     async function pushToSupabase() {
-      if (!supabaseClient) {
+      if (!isSupabaseReady()) {
         updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
         return;
       }
       try {
         updateCloudSyncBadge('Menyimpan...', 'bg-blue-500');
-        const { error } = await supabaseClient
-          .from(SUPABASE_TABLE)
-          .upsert({
+        const res = await safeSupabaseRequest(`${SUPABASE_TABLE}?on_conflict=id`, {
+          method: 'POST',
+          headers: {
+            'Prefer': 'resolution=merge-duplicates,return=minimal'
+          },
+          body: JSON.stringify([{
             id: SUPABASE_DOC_ID,
             payload: db,
             updated_at: new Date().toISOString()
-          }, { onConflict: 'id' });
+          }])
+        });
 
-        if (error) throw error;
+        if (!res.ok) throw new Error(res.errorMessage || 'Gagal menyimpan ke Supabase');
         updateCloudSyncBadge('Supabase Aktif', 'bg-emerald-500');
       } catch (err) {
         console.error('Gagal sinkronisasi ke Supabase:', err);
-        updateCloudSyncBadge('Error Cloud (Cek SQL/RLS)', 'bg-rose-500');
-        showToast(`Sinkronisasi Supabase gagal: ${err.message || 'Periksa tabel sipresti_state & RLS'}`, 'error');
+        const msg = (err && err.message) ? String(err.message) : 'Periksa URL proyek, tabel sipresti_state & RLS';
+        updateCloudSyncBadge('Error Cloud (Cek URL/SQL)', 'bg-rose-500');
+        showToast(`Sinkronisasi Supabase gagal: ${msg}`, 'error');
       }
     }
 
     async function pullFromSupabase() {
-      if (!supabaseClient) {
+      if (!isSupabaseReady()) {
         updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
         return;
       }
       try {
         updateCloudSyncBadge('Sinkronisasi...', 'bg-blue-500');
-        const { data, error } = await supabaseClient
-          .from(SUPABASE_TABLE)
-          .select('payload')
-          .eq('id', SUPABASE_DOC_ID)
-          .maybeSingle();
+        const res = await safeSupabaseRequest(
+          `${SUPABASE_TABLE}?id=eq.${encodeURIComponent(SUPABASE_DOC_ID)}&select=payload&limit=1`,
+          { method: 'GET' }
+        );
 
-        if (error) throw error;
+        if (!res.ok) throw new Error(res.errorMessage || 'Gagal memuat dari Supabase');
 
-        const hasCloudStudents = data && data.payload && Array.isArray(data.payload.students) && data.payload.students.length > 0;
+        const row = Array.isArray(res.data) ? res.data[0] : res.data;
+        const hasCloudStudents = row && row.payload && Array.isArray(row.payload.students) && row.payload.students.length > 0;
         if (hasCloudStudents) {
-          db = data.payload;
+          db = row.payload;
           applySettingsDefaults();
           localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
           updateCloudSyncBadge('Supabase Aktif', 'bg-emerald-500');
@@ -666,14 +734,15 @@
         }
       } catch (err) {
         console.error('Gagal memuat data dari Supabase:', err);
+        const msg = (err && err.message) ? String(err.message) : 'Cek URL proyek, Key, dan SQL Editor';
         updateCloudSyncBadge('Error Cloud (Lokal Aman)', 'bg-rose-500');
-        showToast(`Koneksi Supabase bermasalah: ${err.message || 'Cek URL, Key, dan SQL Editor'}`, 'warning');
+        showToast(`Koneksi Supabase bermasalah: ${msg}`, 'warning');
       }
     }
 
     function saveDB() {
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
-      if (!supabaseClient) {
+      if (!isSupabaseReady()) {
         updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
         return;
       }
@@ -3503,22 +3572,54 @@
     // =========================================================================
     // 14. INISIALISASI APLIKASI SAAT HALAMAN DIMUAT
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', async () => {
-      initSeedData();
-      updateCloudSyncBadge(supabaseClient ? 'Menghubungkan...' : 'Mode Lokal', supabaseClient ? 'bg-blue-500' : 'bg-amber-500');
-
-      const savedSession = sessionStorage.getItem('SIPRESTI_SESSION');
-      if (savedSession) {
+    window.addEventListener('error', (event) => {
+      const msg = (event && event.message) ? String(event.message) : '';
+      if (msg.includes("Unexpected token '<'") || msg.includes('Unexpected token') || msg.toLowerCase().includes('syntaxerror')) {
+        console.warn('Menangani error sintaks/parsing tak terduga:', msg);
         try {
-          currentUser = JSON.parse(savedSession);
-          initAppShell();
-        } catch (e) {
-          sessionStorage.removeItem('SIPRESTI_SESSION');
-        }
+          updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
+        } catch (e) {}
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        return true;
       }
+      return false;
+    }, true);
 
-      if (supabaseClient) {
-        await pullFromSupabase();
+    window.addEventListener('unhandledrejection', (event) => {
+      const reasonMsg = (event && event.reason && event.reason.message)
+        ? String(event.reason.message)
+        : String((event && event.reason) || '');
+      if (reasonMsg.includes("Unexpected token '<'") || reasonMsg.includes('Unexpected token') || reasonMsg.toLowerCase().includes('syntaxerror')) {
+        console.warn('Menangani promise rejection sintaks/parsing tak terduga:', reasonMsg);
+        try {
+          updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
+        } catch (e) {}
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      try {
+        initSeedData();
+        const ready = isSupabaseReady();
+        updateCloudSyncBadge(ready ? 'Menghubungkan...' : 'Mode Lokal', ready ? 'bg-blue-500' : 'bg-amber-500');
+
+        const savedSession = sessionStorage.getItem('SIPRESTI_SESSION');
+        if (savedSession) {
+          try {
+            currentUser = JSON.parse(savedSession);
+            initAppShell();
+          } catch (e) {
+            sessionStorage.removeItem('SIPRESTI_SESSION');
+          }
+        }
+
+        if (ready) {
+          await pullFromSupabase();
+        }
+      } catch (err) {
+        console.error('Error inisialisasi aplikasi:', err);
+        showToast('Terjadi kendala saat memuat aplikasi. Data lokal tetap aman.', 'warning');
       }
     });
   </script>
