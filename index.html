@@ -125,14 +125,14 @@
           <i class="fa-solid fa-right-to-bracket"></i> Masuk ke Aplikasi
         </button>
 
-        <!-- Akun Demo Cepat -->
-        <div class="pt-3 border-t border-slate-200">
+        <!-- Akun Demo Cepat (Dinamis mengikuti konfigurasi SEED_ADMIN) -->
+        <div id="quick-login-section" class="pt-3 border-t border-slate-200">
           <p class="text-xs text-center text-slate-500 font-medium mb-2">Login Cepat (Klik Akun Demo):</p>
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" onclick="quickLogin('admin', 'admin123')"
+            <button type="button" onclick="quickLoginPrimaryAdmin()"
               class="p-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-xl text-center transition">
               <div class="text-xs font-bold text-blue-800">ADMIN</div>
-              <div class="text-[10px] text-blue-600">admin / admin123</div>
+              <div id="demo-admin-hint" class="text-[10px] text-blue-600 truncate">admin / admin123</div>
             </button>
             <button type="button" onclick="quickLogin('guru', 'guru123')"
               class="p-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl text-center transition">
@@ -374,12 +374,23 @@
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script>
     // =========================================================================
-    // 1. KONFIGURASI KONSTANTA & PENYIMPANAN PERMANEN (LOCALSTORAGE + SUPABASE)
+    // 1. KONFIGURASI KONSTANTA, AKUN UTAMA ADMIN & PENYIMPANAN PERMANEN
     // =========================================================================
     const CLASSES = ['VII A', 'VII B', 'VII C', 'VII D', 'VIII A', 'VIII B', 'VIII C', 'VIII D', 'IX A', 'IX B', 'IX C', 'IX D'];
     const PRESTASI_LEVELS = ['Sekolah', 'Kapanewon', 'Kabupaten', 'Provinsi', 'Nasional', 'Internasional'];
     const DB_STORAGE_KEY = 'SIPRESTI_SMPN3WATES_DB_V1';
     const SB_CONFIG_STORAGE_KEY = 'SIPRESTI_SUPABASE_CONFIG_V1';
+
+    // Konfigurasi Akun Utama (ADMIN) bawaan saat seed awal dibuat.
+    // Anda dapat mengubah nilai di bawah ini langsung di kode sumber untuk mengganti akun utama secara permanen.
+    const SEED_PRIMARY_ADMIN = {
+      id: 'u1',
+      username: 'admin',
+      password: 'admin123',
+      name: 'Admin Tata Usaha',
+      role: 'ADMIN',
+      nip: '19850101 201001 1 001'
+    };
 
     // Opsional: isi langsung di sini atau atur lewat tombol "Atur Cloud"
     const SUPABASE_URL = 'GANTI_DENGAN_PROJECT_URL_ANDA';
@@ -393,6 +404,23 @@
     let chartInstances = {};
     let cloudSyncTimer = null;
     let lastCloudError = '';
+
+    function getPrimaryAdminUser() {
+      const primary = db.users.find(u => u.id === SEED_PRIMARY_ADMIN.id || u.role === 'ADMIN');
+      return primary || SEED_PRIMARY_ADMIN;
+    }
+
+    function syncLoginDemoHint() {
+      const hintEl = document.getElementById('demo-admin-hint');
+      if (!hintEl) return;
+      const adminAcc = getPrimaryAdminUser();
+      hintEl.textContent = `${adminAcc.username} / ${adminAcc.password}`;
+    }
+
+    function quickLoginPrimaryAdmin() {
+      const adminAcc = getPrimaryAdminUser();
+      quickLogin(adminAcc.username, adminAcc.password);
+    }
 
     function normalizeSupabaseProjectUrl(rawUrl) {
       const trimmed = (rawUrl || '').trim().replace(/\/+$/, '');
@@ -598,6 +626,7 @@
             ...(db.settings || {})
           };
           localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+          syncLoginDemoHint();
           updateCloudSyncBadge('Supabase Aktif', 'bg-emerald-500', '');
           if (currentUser) navigateTo(currentPage);
         } else {
@@ -719,6 +748,7 @@
             schoolLogo: '',
             ...(db.settings || {})
           };
+          syncLoginDemoHint();
           return;
         } catch (e) {
           console.error('Gagal memuat database lokal, membuat ulang data awal.', e);
@@ -726,7 +756,7 @@
       }
 
       db.users = [
-        { id: 'u1', username: 'admin', password: 'admin123', name: 'Admin Tata Usaha', role: 'ADMIN', nip: '19850101 201001 1 001' },
+        { ...SEED_PRIMARY_ADMIN },
         { id: 'u2', username: 'guru', password: 'guru123', name: 'Budi Santoso, S.Pd.', role: 'GURU', nip: '19880314 201402 1 003' },
         { id: 'u3', username: 'guru2', password: 'guru123', name: 'Siti Aminah, S.Pd.', role: 'GURU', nip: '19900722 201903 2 005' },
         { id: 'u4', username: 'gurubk', password: 'bk123', name: 'Dra. Sri Wahyuni, S.Pd.', role: 'GURU_BK', nip: '19750820 200501 2 009' }
@@ -793,14 +823,16 @@
       ];
 
       db.activityLogs = [
-        { id: 'log1', timestamp: '2026-11-15 08:30:00', user: 'Admin Tata Usaha', action: 'INISIALISASI', detail: 'Sistem SIPRESTI SMP Negeri 3 Wates siap digunakan.' }
+        { id: 'log1', timestamp: '2026-11-15 08:30:00', user: SEED_PRIMARY_ADMIN.name, action: 'INISIALISASI', detail: 'Sistem SIPRESTI SMP Negeri 3 Wates siap digunakan.' }
       ];
 
+      syncLoginDemoHint();
       saveDB();
     }
 
     function saveDB() {
       localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
+      syncLoginDemoHint();
       if (!isSupabaseReady()) {
         updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
         return;
@@ -964,6 +996,7 @@
       document.getElementById('app-wrapper').classList.add('hidden');
       document.getElementById('login-screen').classList.remove('hidden');
       document.getElementById('login-password').value = '';
+      syncLoginDemoHint();
     }
 
     function getMenuItemsByRole(role) {
@@ -1043,9 +1076,9 @@
         'rekap-siswa': ['Rekapitulasi Poin Seluruh Siswa', 'Tabel akumulasi poin awal, pelanggaran, prestasi, dan skor akhir peserta didik'],
         'monitoring-bk': ['Pencarian & Monitoring Guru BK', 'Pemantauan intensif, filter tanggal, dan riwayat pembinaan bimbingan konseling'],
         'data-siswa': ['Data Master Peserta Didik', 'Kelola biodata siswa per kelas (VII A – IX D) dan import data Excel'],
-        'kategori-skor': ['Pengaturan Kategori & Bobot Poin', 'Atur jenis pelanggaran, jenis prestasi, kop surat/logo, semester, dan ambang batas BK'],
+        'kategori-skor': ['Pengaturan Kategori & Pengaturan Skor', 'Atur jenis pelanggaran, jenis prestasi, kop surat/logo, semester, dan ambang batas BK'],
         'laporan': ['Pusat Laporan & Cetak Resmi', 'Unduh laporan Excel atau cetak PDF dilengkapi Kop Surat SMP Negeri 3 Wates'],
-        'pengguna-log': ['Manajemen Pengguna & Log Aktivitas', 'Kelola akun Admin, Guru, Guru BK serta audit riwayat perubahan data']
+        'pengguna-log': ['Manajemen Pengguna & Log Aktivitas', 'Kelola akun utama ADMIN, akun Guru, Guru BK serta audit riwayat perubahan data']
       };
 
       document.getElementById('page-title').textContent = titles[pageId][0];
@@ -1367,7 +1400,6 @@
     // =========================================================================
     function renderViolationFormPage(container) {
       const today = new Date().toISOString().split('T')[0];
-      const sortedStudents = [...db.students].sort((a, b) => a.name.localeCompare(b.name));
       const canModifyScore = currentUser.role === 'ADMIN';
       const canDeleteOrEditRecord = currentUser.role === 'ADMIN';
 
@@ -1645,7 +1677,6 @@
     // =========================================================================
     function renderAchievementFormPage(container) {
       const today = new Date().toISOString().split('T')[0];
-      const sortedStudents = [...db.students].sort((a, b) => a.name.localeCompare(b.name));
       const canModifyScore = currentUser.role === 'ADMIN';
       const canDeleteRecord = currentUser.role === 'ADMIN';
 
@@ -1755,7 +1786,7 @@
                     ${canDeleteRecord ? '<th class="py-3 px-4 text-center">Aksi</th>' : ''}
                   </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100 text-sm">
+                <tbody id="achievement-history-tbody" class="divide-y divide-slate-100 text-sm">
                   ${renderAchievementRows(visibleAchievements, canDeleteRecord)}
                 </tbody>
               </table>
@@ -3624,46 +3655,86 @@
     }
 
     // =========================================================================
-    // 13. HALAMAN 9 & 11: MANAJEMEN PENGGUNA & LOG AKTIVITAS (KEAMANAN)
+    // 13. HALAMAN 9 & 11: MANAJEMEN PENGGUNA (TERMASUK GANTI AKUN UTAMA ADMIN) & LOG AKTIVITAS
     // =========================================================================
     function renderUsersAndLogsPage(container) {
+      const primaryAdmin = getPrimaryAdminUser();
+
       container.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <h3 class="font-bold text-slate-800">Manajemen Akun Pengguna (Admin, Guru, Guru BK)</h3>
-            <form id="add-user-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <input type="text" id="nu-name" required placeholder="Nama Lengkap & Gelar" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
-              <select id="nu-role" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
-                <option value="GURU">GURU (Pencatat)</option>
-                <option value="GURU_BK">GURU BK (Konselor)</option>
-                <option value="ADMIN">ADMIN (Pengelola Penuh)</option>
-              </select>
-              <input type="text" id="nu-username" required placeholder="Username Login" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
-              <input type="text" id="nu-password" required placeholder="Kata Sandi" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
-              <button type="submit" class="sm:col-span-2 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-semibold">
-                <i class="fa-solid fa-user-plus mr-1"></i> Tambah Akun Pengguna
-              </button>
-            </form>
-
-            <div class="divide-y divide-slate-100">
-              ${db.users.map(u => `
-                <div class="py-3 flex items-center justify-between text-xs">
-                  <div>
-                    <div class="font-bold text-slate-800">${u.name}</div>
-                    <div class="text-slate-500">Username: <strong>${u.username}</strong> &bull; Role: <span class="text-blue-700 font-semibold">${u.role}</span></div>
-                  </div>
-                  ${u.username !== 'admin' ? `
-                    <button onclick="deleteUserAccount('${u.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg"><i class="fa-solid fa-trash"></i></button>
-                  ` : '<span class="text-[10px] text-slate-400">Akun Utama</span>'}
+          <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+            <!-- Form Ganti Kredensial Akun Utama (ADMIN) -->
+            <div class="bg-blue-50/70 p-4 rounded-xl border border-blue-200 space-y-3">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold text-blue-900 uppercase flex items-center gap-1.5">
+                  <i class="fa-solid fa-user-shield"></i> Pengaturan Akun Utama (ADMIN)
+                </h4>
+                <span class="text-[10px] font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">ID: ${primaryAdmin.id}</span>
+              </div>
+              <form id="edit-primary-admin-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Nama Lengkap Akun Utama</label>
+                  <input type="text" id="pa-name" value="${primaryAdmin.name}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
                 </div>
-              `).join('')}
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Username Login Utama</label>
+                  <input type="text" id="pa-username" value="${primaryAdmin.username}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Kata Sandi Baru</label>
+                  <input type="text" id="pa-password" value="${primaryAdmin.password}" required class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">NIP (Opsional)</label>
+                  <input type="text" id="pa-nip" value="${primaryAdmin.nip || ''}" placeholder="NIP petugas" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                </div>
+                <button type="submit" class="sm:col-span-2 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-xs font-semibold shadow-xs transition">
+                  <i class="fa-solid fa-key mr-1"></i> Simpan Perubahan Akun Utama ADMIN
+                </button>
+              </form>
+            </div>
+
+            <!-- Tambah Akun Pengguna Baru -->
+            <div class="space-y-3">
+              <h3 class="font-bold text-slate-800 text-sm">Tambah Akun Pengguna Baru (Admin, Guru, Guru BK)</h3>
+              <form id="add-user-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                <input type="text" id="nu-name" required placeholder="Nama Lengkap & Gelar" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                <select id="nu-role" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+                  <option value="GURU">GURU (Pencatat)</option>
+                  <option value="GURU_BK">GURU BK (Konselor)</option>
+                  <option value="ADMIN">ADMIN (Pengelola Penuh)</option>
+                </select>
+                <input type="text" id="nu-username" required placeholder="Username Login" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                <input type="text" id="nu-password" required placeholder="Kata Sandi" class="px-3 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                <button type="submit" class="sm:col-span-2 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold">
+                  <i class="fa-solid fa-user-plus mr-1"></i> Tambah Akun Pengguna
+                </button>
+              </form>
+            </div>
+
+            <!-- Daftar Akun Terdaftar -->
+            <div class="divide-y divide-slate-100">
+              ${db.users.map(u => {
+                const isPrimary = u.id === primaryAdmin.id;
+                return `
+                  <div class="py-3 flex items-center justify-between text-xs">
+                    <div>
+                      <div class="font-bold text-slate-800">${u.name}</div>
+                      <div class="text-slate-500">Username: <strong>${u.username}</strong> &bull; Role: <span class="text-blue-700 font-semibold">${u.role}</span></div>
+                    </div>
+                    ${!isPrimary ? `
+                      <button onclick="deleteUserAccount('${u.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg" title="Hapus Akun"><i class="fa-solid fa-trash"></i></button>
+                    ` : '<span class="text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">Akun Utama</span>'}
+                  </div>
+                `;
+              }).join('')}
             </div>
           </div>
 
           <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col">
             <h3 class="font-bold text-slate-800 mb-1">Log Aktivitas & Audit Perubahan Skor</h3>
             <p class="text-xs text-slate-500 mb-4">Setiap penambahan, perubahan, atau penghapusan data tercatat otomatis</p>
-            <div class="divide-y divide-slate-100 max-h-[480px] overflow-y-auto text-xs flex-1">
+            <div class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto text-xs flex-1">
               ${db.activityLogs.map(log => `
                 <div class="py-2.5">
                   <div class="flex items-center justify-between">
@@ -3677,6 +3748,51 @@
           </div>
         </div>
       `;
+
+      document.getElementById('edit-primary-admin-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const newName = document.getElementById('pa-name').value.trim();
+        const newUsername = document.getElementById('pa-username').value.trim();
+        const newPassword = document.getElementById('pa-password').value.trim();
+        const newNip = document.getElementById('pa-nip').value.trim();
+
+        if (!newName || !newUsername || !newPassword) {
+          showToast('Nama, username, dan kata sandi akun utama tidak boleh kosong.', 'error');
+          return;
+        }
+
+        const duplicateUsername = db.users.some(u => u.id !== primaryAdmin.id && u.username.toLowerCase() === newUsername.toLowerCase());
+        if (duplicateUsername) {
+          showToast('Username tersebut sudah dipakai oleh akun lain!', 'error');
+          return;
+        }
+
+        const idx = db.users.findIndex(u => u.id === primaryAdmin.id);
+        const updatedAdmin = {
+          ...(idx !== -1 ? db.users[idx] : SEED_PRIMARY_ADMIN),
+          id: primaryAdmin.id,
+          name: newName,
+          username: newUsername,
+          password: newPassword,
+          role: 'ADMIN',
+          nip: newNip
+        };
+
+        if (idx !== -1) db.users[idx] = updatedAdmin;
+        else db.users.unshift(updatedAdmin);
+
+        if (currentUser && currentUser.id === updatedAdmin.id) {
+          currentUser = { ...updatedAdmin };
+          sessionStorage.setItem('SIPRESTI_SESSION', JSON.stringify(currentUser));
+          document.getElementById('user-fullname').textContent = currentUser.name;
+          document.getElementById('user-avatar').textContent = currentUser.name.charAt(0).toUpperCase();
+        }
+
+        addLog('GANTI_AKUN_UTAMA', `Memperbarui kredensial/identitas Akun Utama ADMIN menjadi "${newName}" (username: ${newUsername}).`);
+        saveDB();
+        showToast('Akun Utama ADMIN berhasil diperbarui!', 'success');
+        renderUsersAndLogsPage(container);
+      });
 
       document.getElementById('add-user-form').addEventListener('submit', e => {
         e.preventDefault();
@@ -3699,6 +3815,11 @@
     }
 
     function deleteUserAccount(id) {
+      const primaryAdmin = getPrimaryAdminUser();
+      if (id === primaryAdmin.id) {
+        showToast('Akun Utama ADMIN tidak dapat dihapus langsung.', 'warning');
+        return;
+      }
       const u = db.users.find(x => x.id === id);
       if (!u) return;
       openConfirmModal('Hapus Akun Pengguna?', `Akun ${u.name} tidak akan bisa login lagi.`, () => {
