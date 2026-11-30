@@ -3669,7 +3669,7 @@
                 <h4 class="text-xs font-bold text-blue-900 uppercase flex items-center gap-1.5">
                   <i class="fa-solid fa-user-shield"></i> Pengaturan Akun Utama (ADMIN)
                 </h4>
-                <span class="text-[10px] font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded-full">ID: ${primaryAdmin.id}</span>
+                <span class="text-[10px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Aktif &bull; ${primaryAdmin.username}</span>
               </div>
               <form id="edit-primary-admin-form" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div class="sm:col-span-2">
@@ -3717,14 +3717,18 @@
               ${db.users.map(u => {
                 const isPrimary = u.id === primaryAdmin.id;
                 return `
-                  <div class="py-3 flex items-center justify-between text-xs">
+                  <div class="py-3 flex items-center justify-between gap-2 text-xs">
                     <div>
                       <div class="font-bold text-slate-800">${u.name}</div>
                       <div class="text-slate-500">Username: <strong>${u.username}</strong> &bull; Role: <span class="text-blue-700 font-semibold">${u.role}</span></div>
                     </div>
                     ${!isPrimary ? `
                       <button onclick="deleteUserAccount('${u.id}')" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg" title="Hapus Akun"><i class="fa-solid fa-trash"></i></button>
-                    ` : '<span class="text-[10px] font-semibold bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full">Akun Utama</span>'}
+                    ` : `
+                      <button type="button" onclick="focusPrimaryAdminEditor()" class="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-semibold transition" title="Edit Akun Utama">
+                        <i class="fa-solid fa-pen-to-square mr-1"></i> Edit Akun Utama
+                      </button>
+                    `}
                   </div>
                 `;
               }).join('')}
@@ -3812,6 +3816,17 @@
         showToast('Akun pengguna baru berhasil dibuat.', 'success');
         renderUsersAndLogsPage(container);
       });
+    }
+
+    function focusPrimaryAdminEditor() {
+      const form = document.getElementById('edit-primary-admin-form');
+      const nameInput = document.getElementById('pa-name');
+      if (form) {
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (nameInput) {
+        nameInput.focus();
+      }
     }
 
     function deleteUserAccount(id) {
