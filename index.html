@@ -281,9 +281,10 @@
         </div>
 
         <div class="bg-blue-50 p-3 rounded-xl text-[11px] text-blue-800 space-y-1">
-          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> Checklist Supabase:</p>
-          <p>1. Tabel <code class="font-mono font-bold">sipresti_state</code> sudah dibuat di SQL Editor dan RLS mengizinkan akses baca/tulis.</p>
-          <p>2. Klik <strong>Tes & Sinkronkan Sekarang</strong> untuk menguji koneksi dan menyelaraskan data.</p>
+          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> Checklist Supabase (Jika muncul <em>permission denied</em>):</p>
+          <p>1. Buka <strong>SQL Editor</strong> di Supabase dan jalankan <code class="font-mono">grant all on public.sipresti_state to anon, authenticated;</code>.</p>
+          <p>2. Pastikan RLS aktif dengan policy <code class="font-mono">for all using (true) with check (true)</code> untuk <code class="font-mono">anon, authenticated</code>.</p>
+          <p>3. Klik <strong>Tes & Sinkronkan Sekarang</strong> untuk menguji koneksi dan menyelaraskan data.</p>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -1394,17 +1395,20 @@
                   <input type="date" id="vf-date" value="${today}" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none" />
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas (Otomatis)</label>
-                  <input type="text" id="vf-kelas" readonly placeholder="Otomatis terisi" class="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700" />
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas Terlebih Dahulu <span class="text-rose-500">*</span></label>
+                  <select id="vf-kelas-filter" required onchange="onViolationClassFilterChange()" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-blue-600 outline-none">
+                    <option value="">-- Pilih Kelas --</option>
+                    ${CLASSES.map(k => `<option value="${k}">Kelas ${k}</option>`).join('')}
+                  </select>
                 </div>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik <span class="text-rose-500">*</span></label>
-                <select id="vf-student" required onchange="onViolationStudentChange()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                  <option value="">-- Pilih Nama Siswa --</option>
-                  ${sortedStudents.map(s => `<option value="${s.id}" data-kelas="${s.kelas}">${s.name} (${s.kelas})</option>`).join('')}
+                <select id="vf-student" required disabled onchange="onViolationStudentChange()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-slate-50 disabled:opacity-70 focus:ring-2 focus:ring-blue-600 outline-none">
+                  <option value="">-- Pilih kelas terlebih dahulu --</option>
                 </select>
+                <p id="vf-student-count" class="text-[11px] text-slate-400 mt-1">Pilih kelas untuk menampilkan daftar murid.</p>
               </div>
 
               <div>
@@ -1480,7 +1484,45 @@
     function onViolationStudentChange() {
       const sel = document.getElementById('vf-student');
       const opt = sel.options[sel.selectedIndex];
-      document.getElementById('vf-kelas').value = opt ? (opt.getAttribute('data-kelas') || '') : '';
+      const kelasFilter = document.getElementById('vf-kelas-filter');
+      if (opt && opt.getAttribute('data-kelas') && kelasFilter && !kelasFilter.value) {
+        kelasFilter.value = opt.getAttribute('data-kelas');
+      }
+    }
+
+    function onViolationClassFilterChange() {
+      const selectedClass = document.getElementById('vf-kelas-filter').value;
+      const studentSelect = document.getElementById('vf-student');
+      const countHint = document.getElementById('vf-student-count');
+
+      if (!selectedClass) {
+        studentSelect.innerHTML = `<option value="">-- Pilih kelas terlebih dahulu --</option>`;
+        studentSelect.disabled = true;
+        studentSelect.classList.add('bg-slate-50');
+        studentSelect.classList.remove('bg-white');
+        if (countHint) countHint.textContent = 'Pilih kelas untuk menampilkan daftar murid.';
+        return;
+      }
+
+      const classStudents = db.students
+        .filter(s => s.kelas === selectedClass)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      studentSelect.disabled = false;
+      studentSelect.classList.remove('bg-slate-50');
+      studentSelect.classList.add('bg-white');
+
+      if (!classStudents.length) {
+        studentSelect.innerHTML = `<option value="">-- Tidak ada murid di kelas ${selectedClass} --</option>`;
+        if (countHint) countHint.textContent = `0 murid terdaftar di kelas ${selectedClass}.`;
+        return;
+      }
+
+      studentSelect.innerHTML = `
+        <option value="">-- Pilih Nama Siswa (Kelas ${selectedClass}) --</option>
+        ${classStudents.map(s => `<option value="${s.id}" data-kelas="${s.kelas}">${s.name}</option>`).join('')}
+      `;
+      if (countHint) countHint.textContent = `Menampilkan ${classStudents.length} murid di kelas ${selectedClass}.`;
     }
 
     function onViolationCategoryChange() {
@@ -1631,17 +1673,20 @@
                   <input type="date" id="af-date" value="${today}" required class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 outline-none" />
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1">Kelas (Otomatis)</label>
-                  <input type="text" id="af-kelas" readonly placeholder="Otomatis terisi" class="w-full px-3.5 py-2 bg-slate-100 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700" />
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas Terlebih Dahulu <span class="text-rose-500">*</span></label>
+                  <select id="af-kelas-filter" required onchange="onAchievementClassFilterChange()" class="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-emerald-600 outline-none">
+                    <option value="">-- Pilih Kelas --</option>
+                    ${CLASSES.map(k => `<option value="${k}">Kelas ${k}</option>`).join('')}
+                  </select>
                 </div>
               </div>
 
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik <span class="text-rose-500">*</span></label>
-                <select id="af-student" required onchange="onAchievementStudentChange()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-emerald-600 outline-none">
-                  <option value="">-- Pilih Nama Siswa --</option>
-                  ${sortedStudents.map(s => `<option value="${s.id}" data-kelas="${s.kelas}">${s.name} (${s.kelas})</option>`).join('')}
+                <select id="af-student" required disabled onchange="onAchievementStudentChange()" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-slate-50 disabled:opacity-70 focus:ring-2 focus:ring-emerald-600 outline-none">
+                  <option value="">-- Pilih kelas terlebih dahulu --</option>
                 </select>
+                <p id="af-student-count" class="text-[11px] text-slate-400 mt-1">Pilih kelas untuk menampilkan daftar murid.</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1725,7 +1770,45 @@
     function onAchievementStudentChange() {
       const sel = document.getElementById('af-student');
       const opt = sel.options[sel.selectedIndex];
-      document.getElementById('af-kelas').value = opt ? (opt.getAttribute('data-kelas') || '') : '';
+      const kelasFilter = document.getElementById('af-kelas-filter');
+      if (opt && opt.getAttribute('data-kelas') && kelasFilter && !kelasFilter.value) {
+        kelasFilter.value = opt.getAttribute('data-kelas');
+      }
+    }
+
+    function onAchievementClassFilterChange() {
+      const selectedClass = document.getElementById('af-kelas-filter').value;
+      const studentSelect = document.getElementById('af-student');
+      const countHint = document.getElementById('af-student-count');
+
+      if (!selectedClass) {
+        studentSelect.innerHTML = `<option value="">-- Pilih kelas terlebih dahulu --</option>`;
+        studentSelect.disabled = true;
+        studentSelect.classList.add('bg-slate-50');
+        studentSelect.classList.remove('bg-white');
+        if (countHint) countHint.textContent = 'Pilih kelas untuk menampilkan daftar murid.';
+        return;
+      }
+
+      const classStudents = db.students
+        .filter(s => s.kelas === selectedClass)
+        .sort((a, b) => a.name.localeCompare(b.name));
+
+      studentSelect.disabled = false;
+      studentSelect.classList.remove('bg-slate-50');
+      studentSelect.classList.add('bg-white');
+
+      if (!classStudents.length) {
+        studentSelect.innerHTML = `<option value="">-- Tidak ada murid di kelas ${selectedClass} --</option>`;
+        if (countHint) countHint.textContent = `0 murid terdaftar di kelas ${selectedClass}.`;
+        return;
+      }
+
+      studentSelect.innerHTML = `
+        <option value="">-- Pilih Nama Siswa (Kelas ${selectedClass}) --</option>
+        ${classStudents.map(s => `<option value="${s.id}" data-kelas="${s.kelas}">${s.name}</option>`).join('')}
+      `;
+      if (countHint) countHint.textContent = `Menampilkan ${classStudents.length} murid di kelas ${selectedClass}.`;
     }
 
     function onAchievementCategoryChange() {
