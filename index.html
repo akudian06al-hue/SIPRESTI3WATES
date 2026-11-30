@@ -81,6 +81,15 @@
         <h1 class="text-2xl font-extrabold tracking-tight">SIPRESTI</h1>
         <p class="text-xs text-blue-100 mt-1 font-medium">Sistem Informasi Poin Pelanggaran & Prestasi Siswa</p>
         <p class="text-sm font-bold tracking-wide mt-1 bg-white/15 inline-block px-3 py-0.5 rounded-full">SMP NEGERI 3 WATES</p>
+        <div class="mt-3 flex items-center justify-center gap-2">
+          <span id="login-cloud-badge" class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-black/25 text-white px-3 py-1 rounded-full">
+            <span id="login-cloud-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="login-cloud-text">Mode Lokal</span>
+          </span>
+          <button type="button" onclick="openCloudConfigModal()" class="text-[11px] font-semibold bg-white/20 hover:bg-white/30 text-white px-2.5 py-1 rounded-full transition" title="Atur Project URL & Anon Key Supabase">
+            <i class="fa-solid fa-cloud-gear mr-1"></i> Atur Cloud
+          </button>
+        </div>
       </div>
 
       <form id="login-form" class="p-6 space-y-4">
@@ -293,6 +302,51 @@
   <!-- ==================== AREA CETAK DOKUMEN RESMI (HIDDEN ON SCREEN) ==================== -->
   <div id="print-area" class="hidden"></div>
 
+  <!-- ==================== MODAL PENGATURAN KONEKSI SUPABASE ==================== -->
+  <div id="cloud-config-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-100">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <i class="fa-solid fa-database"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Koneksi Database Cloud Supabase</h3>
+            <p class="text-[11px] text-slate-500">Sinkronisasi data lintas perangkat melalui tabel <code class="font-mono">sipresti_state</code></p>
+          </div>
+        </div>
+        <button type="button" onclick="closeCloudConfigModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+      </div>
+
+      <form id="cloud-config-form" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+          <input type="url" id="cfg-sb-url" placeholder="https://xxxxxxxxxxxx.supabase.co"
+            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-600 outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Anon / Publishable Key</label>
+          <textarea id="cfg-sb-key" rows="2" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... atau sb_publishable_..."
+            class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-600 outline-none"></textarea>
+        </div>
+        <div class="bg-blue-50 p-3 rounded-xl text-[11px] text-blue-800 space-y-1">
+          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> Catatan Sinkronisasi:</p>
+          <p>1. Pastikan tabel <code class="font-mono font-bold">sipresti_state</code> dan baris <code class="font-mono font-bold">smpn3wates_main</code> sudah dibuat di SQL Editor Supabase.</p>
+          <p>2. Konfigurasi yang disimpan di browser ini akan otomatis dipakai untuk menarik & mengirim data ke Supabase.</p>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="testAndSyncSupabaseNow()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs">
+            <i class="fa-solid fa-rotate"></i> Tes & Sinkronkan Sekarang
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="closeCloudConfigModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow">Simpan Koneksi</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script>
     // =========================================================================
@@ -301,6 +355,7 @@
     const CLASSES = ['VII A', 'VII B', 'VII C', 'VII D', 'VIII A', 'VIII B', 'VIII C', 'VIII D', 'IX A', 'IX B', 'IX C', 'IX D'];
     const PRESTASI_LEVELS = ['Sekolah', 'Kapanewon', 'Kabupaten', 'Provinsi', 'Nasional', 'Internasional'];
     const DB_STORAGE_KEY = 'SIPRESTI_SMPN3WATES_DB_V1';
+    const SB_CONFIG_STORAGE_KEY = 'SIPRESTI_SUPABASE_CONFIG_V1';
 
     // Ganti dua baris di bawah ini dengan Project URL dan Anon Key Supabase Anda
     const SUPABASE_URL = 'GANTI_DENGAN_PROJECT_URL_ANDA';
@@ -308,9 +363,47 @@
     const SUPABASE_TABLE = 'sipresti_state';
     const SUPABASE_DOC_ID = 'smpn3wates_main';
 
-    const supabaseClient = (window.supabase && SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY !== 'GANTI_DENGAN_ANON_PUBLIC_KEY_ANDA')
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    function getActiveSupabaseCredentials() {
+      let savedCfg = null;
+      try {
+        const raw = localStorage.getItem(SB_CONFIG_STORAGE_KEY);
+        if (raw) savedCfg = JSON.parse(raw);
+      } catch (e) {
+        savedCfg = null;
+      }
+
+      const url = (savedCfg && savedCfg.url && savedCfg.url.trim()) ? savedCfg.url.trim() : SUPABASE_URL;
+      const key = (savedCfg && savedCfg.key && savedCfg.key.trim()) ? savedCfg.key.trim() : SUPABASE_ANON_KEY;
+
+      const isConfigured = Boolean(
+        window.supabase &&
+        url &&
+        !url.includes('GANTI_DENGAN_') &&
+        url.startsWith('https://') &&
+        key &&
+        !key.includes('GANTI_DENGAN_')
+      );
+
+      return { url, key, isConfigured };
+    }
+
+    let activeSbUrl = '';
+    let activeSbKey = '';
+    let supabaseClient = null;
+
+    function rebuildSupabaseClient() {
+      const creds = getActiveSupabaseCredentials();
+      activeSbUrl = creds.url;
+      activeSbKey = creds.key;
+      if (creds.isConfigured) {
+        supabaseClient = window.supabase.createClient(creds.url, creds.key);
+      } else {
+        supabaseClient = null;
+      }
+      return Boolean(supabaseClient);
+    }
+
+    rebuildSupabaseClient();
 
     let currentUser = null;
     let currentPage = 'dashboard';
@@ -325,7 +418,73 @@
       if (dotEl) {
         dotEl.className = `w-2 h-2 rounded-full ${dotColorClass}`;
       }
+
+      const loginTextEl = document.getElementById('login-cloud-text');
+      const loginDotEl = document.getElementById('login-cloud-dot');
+      if (loginTextEl) loginTextEl.textContent = statusText;
+      if (loginDotEl) {
+        loginDotEl.className = `w-2 h-2 rounded-full ${dotColorClass}`;
+      }
     }
+
+    function openCloudConfigModal() {
+      const creds = getActiveSupabaseCredentials();
+      document.getElementById('cfg-sb-url').value = creds.url.includes('GANTI_DENGAN_') ? '' : creds.url;
+      document.getElementById('cfg-sb-key').value = creds.key.includes('GANTI_DENGAN_') ? '' : creds.key;
+      const modal = document.getElementById('cloud-config-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeCloudConfigModal() {
+      const modal = document.getElementById('cloud-config-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function applySupabaseConfigAndSync(urlVal, keyVal, closeAfter = true) {
+      const cleanUrl = (urlVal || '').trim().replace(/\/+$/, '');
+      const cleanKey = (keyVal || '').trim();
+
+      if (!cleanUrl || !cleanKey) {
+        localStorage.removeItem(SB_CONFIG_STORAGE_KEY);
+        rebuildSupabaseClient();
+        updateCloudSyncBadge('Mode Lokal', 'bg-amber-500');
+        showToast('Konfigurasi cloud dikosongkan. Aplikasi berjalan dalam Mode Lokal.', 'info');
+        if (closeAfter) closeCloudConfigModal();
+        return;
+      }
+
+      if (!cleanUrl.startsWith('https://')) {
+        showToast('Project URL Supabase harus diawali dengan https://', 'error');
+        return;
+      }
+
+      localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: cleanUrl, key: cleanKey }));
+      const ready = rebuildSupabaseClient();
+      if (!ready) {
+        showToast('SDK Supabase belum termuat atau kredensial tidak valid.', 'error');
+        return;
+      }
+
+      updateCloudSyncBadge('Menghubungkan...', 'bg-blue-500');
+      await pullFromSupabase();
+      if (closeAfter) closeCloudConfigModal();
+      showToast('Koneksi Supabase diperbarui dan disinkronkan!', 'success');
+    }
+
+    async function testAndSyncSupabaseNow() {
+      const urlVal = document.getElementById('cfg-sb-url').value;
+      const keyVal = document.getElementById('cfg-sb-key').value;
+      await applySupabaseConfigAndSync(urlVal, keyVal, false);
+    }
+
+    document.getElementById('cloud-config-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const urlVal = document.getElementById('cfg-sb-url').value;
+      const keyVal = document.getElementById('cfg-sb-key').value;
+      await applySupabaseConfigAndSync(urlVal, keyVal, true);
+    });
 
     // Struktur Database Utama
     let db = {
@@ -473,7 +632,8 @@
         updateCloudSyncBadge('Supabase Aktif', 'bg-emerald-500');
       } catch (err) {
         console.error('Gagal sinkronisasi ke Supabase:', err);
-        updateCloudSyncBadge('Gagal Cloud (Lokal Aman)', 'bg-rose-500');
+        updateCloudSyncBadge('Error Cloud (Cek SQL/RLS)', 'bg-rose-500');
+        showToast(`Sinkronisasi Supabase gagal: ${err.message || 'Periksa tabel sipresti_state & RLS'}`, 'error');
       }
     }
 
@@ -492,7 +652,8 @@
 
         if (error) throw error;
 
-        if (data && data.payload && Array.isArray(data.payload.students)) {
+        const hasCloudStudents = data && data.payload && Array.isArray(data.payload.students) && data.payload.students.length > 0;
+        if (hasCloudStudents) {
           db = data.payload;
           applySettingsDefaults();
           localStorage.setItem(DB_STORAGE_KEY, JSON.stringify(db));
@@ -505,7 +666,8 @@
         }
       } catch (err) {
         console.error('Gagal memuat data dari Supabase:', err);
-        updateCloudSyncBadge('Offline / Lokal', 'bg-rose-500');
+        updateCloudSyncBadge('Error Cloud (Lokal Aman)', 'bg-rose-500');
+        showToast(`Koneksi Supabase bermasalah: ${err.message || 'Cek URL, Key, dan SQL Editor'}`, 'warning');
       }
     }
 
@@ -2327,17 +2489,17 @@
       const currentSem = db.settings.semester || 'Semester 1 (Ganjil)';
       const currentTP = db.settings.tahunPelajaran || '2026/2027';
       const kopMode = db.settings.kopMode || 'logo';
-
-      container.innerHTML = `
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-            <div>
-              <h3 class="font-bold text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-building-columns text-blue-700"></i> Identitas Kop Surat (Gambar PNG/JPG), Logo & Periode Laporan
-              </h3>
-              <p class="text-xs text-slate-500">Unggah gambar kop surat (PNG/JPG) utuh atau logo sekolah (PNG/JPG), serta atur semester dan tahun pelajaran</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                  <i class="fa-solid fa-building-columns text-blue-700"></i> Identitas Kop Surat (Gambar PNG/JPG), Logo & Periode Laporan
+                </h3>
+                <p class="text-xs text-slate-500">Unggah gambar kop surat (PNG/JPG) utuh atau logo sekolah (PNG/JPG), serta atur semester dan tahun pelajaran</p>
+              </div>
+              <button type="button" onclick="openCloudConfigModal()" class="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-cloud-arrow-up"></i> Koneksi Supabase
+              </button>
             </div>
-          </div>
 
           <form id="settings-form" class="space-y-5">
             <div class="flex flex-wrap items-center gap-3 bg-blue-50/70 p-3.5 rounded-xl border border-blue-200">
