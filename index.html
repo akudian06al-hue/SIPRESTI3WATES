@@ -278,26 +278,26 @@
           <label class="block text-xs font-semibold text-slate-600 mb-1">Supabase Anon / Publishable Key</label>
           <textarea id="cfg-sb-key" rows="2" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9... atau sb_publishable_..."
             class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-blue-600 outline-none"></textarea>
+          <p>3. Klik <strong>Simpan &amp; Hubungkan</strong> atau gunakan tombol kirim/tarik data cloud dan salin tautan otomatis terhubung.</p>
         </div>
 
-        <div class="bg-blue-50 p-3 rounded-xl text-[11px] text-blue-800 space-y-1">
-          <p class="font-bold"><i class="fa-solid fa-circle-info mr-1"></i> Checklist Supabase (Jika muncul <em>permission denied</em>):</p>
-          <p>1. Buka <strong>SQL Editor</strong> di Supabase dan jalankan <code class="font-mono">grant all on public.sipresti_state to anon, authenticated;</code>.</p>
-          <p>2. Pastikan RLS aktif dengan policy <code class="font-mono">for all using (true) with check (true)</code> untuk <code class="font-mono">anon, authenticated</code>.</p>
-          <p>3. Klik <strong>Tes & Sinkronkan Sekarang</strong> untuk menguji koneksi dan menyelaraskan data.</p>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-          <button type="button" onclick="testAndSyncSupabaseNow()"
-            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs">
-            <i class="fa-solid fa-rotate"></i> Tes & Sinkronkan Sekarang
+        <div class="flex flex-wrap items-center gap-2 pt-2">
+          <button type="submit"
+            class="px-4 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+            <i class="fa-solid fa-plug"></i> Simpan &amp; Hubungkan
           </button>
-          <div class="flex items-center gap-2">
-            <button type="button" onclick="closeCloudConfigModal()"
-              class="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
-            <button type="submit"
-              class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow">Simpan Koneksi</button>
-          </div>
+          <button type="button" onclick="manualPushToSupabase()"
+            class="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+            <i class="fa-solid fa-cloud-arrow-up"></i> Kirim Data ke Cloud
+          </button>
+          <button type="button" onclick="manualPullFromSupabase()"
+            class="px-4 py-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+            <i class="fa-solid fa-cloud-arrow-down"></i> Tarik Data dari Cloud
+          </button>
+          <button type="button" onclick="copyAutoConnectedCloudLink()"
+            class="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition">
+            <i class="fa-solid fa-link"></i> Salin Link Otomatis Terhubung
+          </button>
         </div>
       </form>
     </div>
@@ -685,6 +685,99 @@
       const urlVal = document.getElementById('cfg-sb-url').value;
       const keyVal = document.getElementById('cfg-sb-key').value;
       await applySupabaseConfigAndSync(urlVal, keyVal, false);
+    }
+
+    function ensureFormCloudCredentialsSaved() {
+      const urlVal = normalizeSupabaseProjectUrl(document.getElementById('cfg-sb-url').value);
+      const keyVal = (document.getElementById('cfg-sb-key').value || '').trim();
+      if (isValidSupabaseProjectUrl(urlVal) && keyVal.length >= 20) {
+        localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: urlVal, key: keyVal }));
+        return true;
+      }
+      return isSupabaseReady();
+    }
+
+    async function manualPushToSupabase() {
+      if (!ensureFormCloudCredentialsSaved()) {
+        showToast('Isi Project URL dan Anon Key Supabase yang valid terlebih dahulu.', 'warning');
+        return;
+      }
+      await pushToSupabase();
+      const diagBox = document.getElementById('cloud-diag-box');
+      const diagMsg = document.getElementById('cloud-diag-message');
+      if (lastCloudError && diagBox && diagMsg) {
+        diagMsg.textContent = lastCloudError;
+        diagBox.classList.remove('hidden');
+      } else {
+        if (diagBox) diagBox.classList.add('hidden');
+        showToast('Seluruh data lokal berhasil dikirim ke Cloud Supabase!', 'success');
+      }
+    }
+
+    async function manualPullFromSupabase() {
+      if (!ensureFormCloudCredentialsSaved()) {
+        showToast('Isi Project URL dan Anon Key Supabase yang valid terlebih dahulu.', 'warning');
+        return;
+      }
+      await pullFromSupabase();
+      const diagBox = document.getElementById('cloud-diag-box');
+      const diagMsg = document.getElementById('cloud-diag-message');
+      if (lastCloudError && diagBox && diagMsg) {
+        diagMsg.textContent = lastCloudError;
+        diagBox.classList.remove('hidden');
+      } else {
+        if (diagBox) diagBox.classList.add('hidden');
+        showToast('Data terbaru berhasil ditarik dari Cloud Supabase!', 'success');
+      }
+    }
+
+    async function copyAutoConnectedCloudLink() {
+      const urlVal = normalizeSupabaseProjectUrl(document.getElementById('cfg-sb-url').value);
+      const keyVal = (document.getElementById('cfg-sb-key').value || '').trim();
+      const creds = (isValidSupabaseProjectUrl(urlVal) && keyVal.length >= 20)
+        ? { url: urlVal, key: keyVal, isConfigured: true }
+        : getActiveSupabaseCredentials();
+
+      if (!creds.isConfigured) {
+        showToast('Isi Project URL dan Anon Key Supabase yang valid sebelum menyalin link otomatis.', 'warning');
+        return;
+      }
+
+      localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: creds.url, key: creds.key }));
+      const shareUrl = new URL(window.location.href.split('#')[0].split('?')[0]);
+      shareUrl.searchParams.set('sb_url', creds.url);
+      shareUrl.searchParams.set('sb_key', creds.key);
+      const finalLink = shareUrl.toString();
+
+      try {
+        await navigator.clipboard.writeText(finalLink);
+        showToast('Link otomatis terhubung ke Supabase berhasil disalin ke clipboard!', 'success');
+      } catch (err) {
+        const tempInput = document.createElement('input');
+        tempInput.value = finalLink;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        tempInput.remove();
+        showToast('Link otomatis terhubung berhasil disalin!', 'success');
+      }
+    }
+
+    function applyCloudParamsFromUrl() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const paramUrl = normalizeSupabaseProjectUrl(params.get('sb_url') || '');
+        const paramKey = (params.get('sb_key') || '').trim();
+        if (isValidSupabaseProjectUrl(paramUrl) && paramKey.length >= 20) {
+          localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: paramUrl, key: paramKey }));
+          const cleanUrl = window.location.origin + window.location.pathname;
+          window.history.replaceState({}, document.title, cleanUrl);
+          return true;
+        }
+      } catch (e) {
+        console.warn('Gagal memproses parameter link cloud:', e);
+      }
+      return false;
     }
 
     document.getElementById('cloud-config-form').addEventListener('submit', async (e) => {
@@ -3850,6 +3943,7 @@
     // 14. INISIALISASI APLIKASI SAAT HALAMAN DIMUAT
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
+      const connectedViaLink = applyCloudParamsFromUrl();
       initSeedData();
       const ready = isSupabaseReady();
       updateCloudSyncBadge(ready ? 'Menghubungkan...' : 'Mode Lokal', ready ? 'bg-blue-500' : 'bg-amber-500');
@@ -3866,6 +3960,9 @@
 
       if (ready) {
         await pullFromSupabase();
+        if (connectedViaLink && !lastCloudError) {
+          showToast('Terhubung otomatis ke Cloud Supabase melalui tautan!', 'success');
+        }
       }
     });
   </script>
