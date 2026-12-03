@@ -21,7 +21,6 @@
       background-color: #f1f5f9;
     }
 
-    /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -37,7 +36,6 @@
       background: #94a3b8;
     }
 
-    /* Styling khusus saat mode Cetak / Print PDF */
     @media print {
       body * {
         visibility: hidden;
@@ -81,7 +79,7 @@
         <p class="text-xs text-blue-100 mt-1 font-medium">Sistem Informasi Poin Pelanggaran & Prestasi Siswa</p>
         <p id="login-school-name" class="text-sm font-bold tracking-wide mt-1 bg-white/15 inline-block px-3 py-0.5 rounded-full">SMP NEGERI 3 WATES</p>
 
-        <!-- Hanya Panduan Penggunaan di Header Login (Tombol Supabase & Atur Cloud dipindah ke Admin) -->
+        <!-- Hanya Panduan Penggunaan di Header Login (Tombol Supabase & Atur Cloud khusus Admin) -->
         <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onclick="openUserGuideModal()"
             class="text-[11px] font-semibold bg-emerald-950/35 hover:bg-emerald-950/50 text-emerald-100 border border-white/20 px-3 py-1 rounded-full transition"
@@ -126,7 +124,7 @@
           </button>
         </div>
 
-        <!-- Login Cepat Disembunyikan Permanen dari Tampilan Depan -->
+        <!-- Login Cepat Disembunyikan dari Depan -->
         <div id="quick-login-section" class="hidden" aria-hidden="true"></div>
       </form>
     </div>
@@ -182,8 +180,8 @@
               Guru Bimbingan dan Konseling (BK)
             </p>
             <ul class="mt-1.5 pl-7 list-disc space-y-1 text-xs text-slate-600">
-              <li>Masuk menggunakan akun <strong>Guru BK</strong> untuk memantau siswa dengan skor rendah atau mendekati ambang batas pembinaan.</li>
-              <li>Gunakan menu <strong>Monitoring Guru BK</strong> untuk menyaring riwayat kejadian dan mencatat tindak lanjut konseling/pembinaan siswa.</li>
+              <li>Masuk menggunakan akun <strong>Guru BK</strong> untuk memantau siswa sesuai kelas yang diampu maupun keseluruhan.</li>
+              <li>Gunakan menu <strong>Monitoring Guru BK</strong> untuk menyaring berdasarkan koordinator/guru BK kelas ampuannya dan mencatat tindak lanjut konseling.</li>
               <li>Cetak atau ekspor laporan rekapitulasi melalui menu <strong>Laporan & Cetak Resmi</strong>.</li>
             </ul>
           </div>
@@ -195,17 +193,10 @@
             </p>
             <ul class="mt-1.5 pl-7 list-disc space-y-1 text-xs text-slate-600">
               <li>Mengelola <strong>Data Master Siswa</strong> (tambah, edit, hapus, atau impor data dari file Excel).</li>
-              <li>Mengatur <strong>Kategori & Pengaturan Skor</strong>, kop surat/logo sekolah, periode semester, serta ambang batas skor BK.</li>
+              <li>Mengatur <strong>Kategori & Pengaturan Skor</strong>, pembagian kelas ampu 2 Koordinator/Guru BK, kop surat/logo sekolah, serta batas skor BK.</li>
               <li>Mengelola <strong>Akun & Log Aktivitas</strong> serta konfigurasi sinkronisasi cloud Supabase.</li>
             </ul>
           </div>
-        </div>
-
-        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
-          <i class="fa-solid fa-shield-halved mt-0.5 text-amber-600"></i>
-          <span>
-            Jika menggunakan perangkat bersama, biasakan menekan tombol <strong>Keluar Aplikasi</strong> setelah selesai dan lakukan <em>backup</em> laporan Excel/PDF secara berkala.
-          </span>
         </div>
       </div>
 
@@ -225,7 +216,6 @@
 
     <!-- SIDEBAR NAVIGASI KIRI -->
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-72 bg-gradient-to-b from-blue-950 via-blue-900 to-slate-900 text-white flex flex-col transition-transform duration-300 -translate-x-full lg:translate-x-0 shadow-2xl">
-      <!-- Brand Header -->
       <div class="p-5 border-b border-white/10 flex items-center justify-between">
         <div class="flex items-center gap-3">
           <div id="sidebar-brand-logo-box" class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-blue-500 flex items-center justify-center shadow-md shrink-0 overflow-hidden">
@@ -256,9 +246,7 @@
       </div>
 
       <!-- Navigation Links -->
-      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
-        <!-- Menu dirender dinamis berdasarkan hak akses role -->
-      </nav>
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm"></nav>
 
       <!-- Logout Footer -->
       <div class="p-4 border-t border-white/10 space-y-2">
@@ -273,7 +261,6 @@
 
     <!-- KONTEN UTAMA KANAN -->
     <div class="flex-1 flex flex-col min-w-0">
-      <!-- Top Bar -->
       <header class="bg-white border-b border-slate-200 px-4 lg:px-8 py-3.5 flex items-center justify-between sticky top-0 z-20 shadow-xs">
         <div class="flex items-center gap-3">
           <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-600 hover:bg-slate-100">
@@ -316,10 +303,7 @@
         </div>
       </header>
 
-      <!-- Main Dynamic View Container -->
-      <main id="main-content" class="flex-1 p-4 lg:p-8 max-w-[1600px] w-full mx-auto space-y-6">
-        <!-- Konten tiap halaman di-render di sini -->
-      </main>
+      <main id="main-content" class="flex-1 p-4 lg:p-8 max-w-[1600px] w-full mx-auto space-y-6"></main>
     </div>
   </div>
 
@@ -485,6 +469,23 @@
     // =========================================================================
     // 2. DATA SEED AWAL & PENYIMPANAN DATABASE LOKAL
     // =========================================================================
+    function createDefaultBkCounselors(legacyName = 'Kemiyati, S.Pd.', legacyNip = '-') {
+      return [
+        {
+          id: 'bk1',
+          name: legacyName || 'Kemiyati, S.Pd.',
+          nip: legacyNip || '-',
+          assignedClasses: ['VII A', 'VII B', 'VII C', 'VII D', 'VIII A', 'VIII B']
+        },
+        {
+          id: 'bk2',
+          name: 'Guru BK 2',
+          nip: '-',
+          assignedClasses: ['VIII C', 'VIII D', 'IX A', 'IX B', 'IX C', 'IX D']
+        }
+      ];
+    }
+
     function createInitialDB() {
       return {
         users: [
@@ -554,11 +555,32 @@
           semester: 'Ganjil',
           initialScore: 100,
           bkThreshold: 75,
+          bkPriorityThreshold: 60,
+          bkCounselors: createDefaultBkCounselors('Kemiyati, S.Pd.', '-'),
           kepalaSekolah: 'Kepala SMP Negeri 3 Wates',
           nipKepsek: '19700101 199802 1 001',
           schoolLogo: ''
         }
       };
+    }
+
+    function normalizeSettings(rawSettings = {}) {
+      const fallback = createInitialDB().settings;
+      const merged = { ...fallback, ...rawSettings };
+      if (!Array.isArray(merged.bkCounselors) || merged.bkCounselors.length < 2) {
+        merged.bkCounselors = createDefaultBkCounselors(
+          rawSettings.namaKoordinatorBk || 'Kemiyati, S.Pd.',
+          rawSettings.nipKoordinatorBk || '-'
+        );
+      } else {
+        merged.bkCounselors = merged.bkCounselors.slice(0, 2).map((bk, idx) => ({
+          id: bk.id || `bk${idx + 1}`,
+          name: bk.name || '',
+          nip: bk.nip || '-',
+          assignedClasses: Array.isArray(bk.assignedClasses) ? bk.assignedClasses : []
+        }));
+      }
+      return merged;
     }
 
     function loadDB() {
@@ -578,7 +600,7 @@
           achievementCategories: Array.isArray(parsed.achievementCategories) ? parsed.achievementCategories : fallback.achievementCategories,
           records: Array.isArray(parsed.records) ? parsed.records : fallback.records,
           logs: Array.isArray(parsed.logs) ? parsed.logs : fallback.logs,
-          settings: { ...fallback.settings, ...(parsed.settings || {}) }
+          settings: normalizeSettings(parsed.settings || {})
         };
       } catch (e) {
         return createInitialDB();
@@ -606,6 +628,11 @@
         action
       });
       if (db.logs.length > 200) db.logs.length = 200;
+    }
+
+    function getBkCounselorByClass(kelas) {
+      const list = normalizeSettings(db.settings).bkCounselors;
+      return list.find(bk => Array.isArray(bk.assignedClasses) && bk.assignedClasses.includes(kelas)) || null;
     }
 
     // =========================================================================
@@ -690,7 +717,7 @@
             achievementCategories: Array.isArray(remote.achievementCategories) ? remote.achievementCategories : fallback.achievementCategories,
             records: Array.isArray(remote.records) ? remote.records : fallback.records,
             logs: Array.isArray(remote.logs) ? remote.logs : fallback.logs,
-            settings: { ...fallback.settings, ...(remote.settings || {}) }
+            settings: normalizeSettings(remote.settings || {})
           };
           saveDB(true);
           syncSchoolBranding();
@@ -895,15 +922,16 @@
         .filter(r => r.type === 'PRESTASI')
         .reduce((acc, r) => acc + (Number(r.points) || 0), 0);
       const finalScore = initial - totalPelanggaran + totalPrestasi;
-      const threshold = Number(db.settings.bkThreshold) || 75;
+      const attentionThreshold = Number(db.settings.bkThreshold) || 75;
+      const priorityThreshold = Number(db.settings.bkPriorityThreshold) || 60;
 
       let statusLabel = 'Baik';
       let statusBadge = 'bg-emerald-100 text-emerald-700';
-      if (finalScore < 50) {
-        statusLabel = 'Panggilan Orang Tua / Kritis';
+      if (finalScore < priorityThreshold) {
+        statusLabel = 'Prioritas Pembinaan BK';
         statusBadge = 'bg-rose-100 text-rose-700';
-      } else if (finalScore < threshold) {
-        statusLabel = 'Perlu Pembinaan BK';
+      } else if (finalScore < attentionThreshold) {
+        statusLabel = 'Perlu Perhatian BK';
         statusBadge = 'bg-amber-100 text-amber-700';
       } else if (finalScore > initial) {
         statusLabel = 'Teladan / Berprestasi';
@@ -1011,11 +1039,11 @@
       'dashboard': ['Dashboard Utama', 'Ringkasan Data Kedisiplinan & Prestasi Siswa'],
       'catat-pelanggaran': ['Catat Pelanggaran Siswa', 'Input pelanggaran tata tertib dan pengurangan poin'],
       'catat-prestasi': ['Catat Prestasi Siswa', 'Input penghargaan prestasi dan penambahan poin'],
-      'rekap-siswa': ['Rekapitulasi Poin Siswa', 'Pantau skor akhir, rincian riwayat, dan kartu poin siswa'],
-      'monitoring-bk': ['Monitoring & Tindak Lanjut BK', 'Pemantauan peserta didik yang membutuhkan pembinaan konseling'],
+      'rekap-siswa': ['Rekapitulasi Poin Siswa', 'Pantau skor akhir, guru BK pengampu, dan kartu poin siswa'],
+      'monitoring-bk': ['Monitoring & Tindak Lanjut BK', 'Pemantauan peserta didik berdasarkan kelas ampu Koordinator/Guru BK'],
       'laporan': ['Laporan & Cetak Resmi', 'Ekspor Excel atau cetak dokumen laporan ber-kop sekolah'],
       'master-siswa': ['Data Master Siswa', 'Kelola daftar peserta didik atau impor dari Excel'],
-      'pengaturan': ['Kategori & Pengaturan Sistem', 'Atur jenis pelanggaran/prestasi, bobot poin, dan identitas sekolah'],
+      'pengaturan': ['Kategori & Pengaturan Sistem', 'Atur jenis pelanggaran/prestasi, bobot poin, pembagian kelas BK, dan identitas sekolah'],
       'akun-log': ['Manajemen Akun & Log Aktivitas', 'Kelola akun pengguna dan audit riwayat perubahan']
     };
 
@@ -1057,7 +1085,9 @@
       const totalSiswa = db.students.length;
       const totalPelanggaranCount = db.records.filter(r => r.type === 'PELANGGARAN').length;
       const totalPrestasiCount = db.records.filter(r => r.type === 'PRESTASI').length;
-      const needBkCount = db.students.filter(s => getStudentScoreSummary(s.id).finalScore < (Number(db.settings.bkThreshold) || 75)).length;
+      const threshold = Number(db.settings.bkThreshold) || 75;
+      const needBkCount = db.students.filter(s => getStudentScoreSummary(s.id).finalScore < threshold).length;
+      const counselors = normalizeSettings(db.settings).bkCounselors;
 
       const recentRecords = [...db.records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 
@@ -1098,14 +1128,34 @@
 
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between">
             <div>
-              <p class="text-xs font-semibold text-slate-500 uppercase">Perlu Pembinaan BK</p>
+              <p class="text-xs font-semibold text-slate-500 uppercase">Perlu Perhatian BK</p>
               <p class="text-2xl font-extrabold text-amber-600 mt-1">${needBkCount}</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Skor di bawah ${db.settings.bkThreshold}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Skor di bawah ${threshold}</p>
             </div>
             <div class="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
               <i class="fa-solid fa-user-shield"></i>
             </div>
           </div>
+        </div>
+
+        <!-- Ringkasan Pembagian Koordinator / Guru BK -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${counselors.map((bk, idx) => `
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-start gap-3">
+              <div class="w-10 h-10 rounded-xl ${idx === 0 ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700'} flex items-center justify-center font-bold text-xs shrink-0">
+                BK ${idx + 1}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHtml(bk.name || `Koordinator BK ${idx + 1}`)}</p>
+                <p class="text-[11px] text-slate-500">NIP: ${escapeHtml(bk.nip || '-')}</p>
+                <div class="mt-1.5 flex flex-wrap gap-1">
+                  ${bk.assignedClasses.length
+                    ? bk.assignedClasses.map(c => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[10px] font-semibold">${escapeHtml(c)}</span>`).join('')
+                    : `<span class="text-[10px] text-slate-400 italic">Belum ada kelas ampu</span>`}
+                </div>
+              </div>
+            </div>
+          `).join('')}
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1161,7 +1211,6 @@
         </div>
       `;
 
-      // Render Chart.js
       const grades = ['VII', 'VIII', 'IX'];
       const violByGrade = grades.map(g => db.records.filter(r => {
         const st = db.students.find(s => s.id === r.studentId);
@@ -1229,6 +1278,7 @@
                   <option value="">-- Pilih Kelas --</option>
                   ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
                 </select>
+                <p id="rf-bk-info" class="text-[11px] text-slate-500 mt-1"></p>
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik <span class="text-rose-500">*</span></label>
@@ -1284,6 +1334,11 @@
       document.getElementById('rf-kelas').addEventListener('change', function () {
         const kelas = this.value;
         const stSelect = document.getElementById('rf-student');
+        const bkInfo = document.getElementById('rf-bk-info');
+        const bk = getBkCounselorByClass(kelas);
+        if (bkInfo) {
+          bkInfo.textContent = kelas ? `Guru BK Pengampu: ${bk && bk.name ? bk.name : 'Belum ditentukan'}` : '';
+        }
         const list = db.students.filter(s => s.kelas === kelas).sort((a, b) => a.name.localeCompare(b.name));
         stSelect.innerHTML = list.length
           ? `<option value="">-- Pilih Siswa (${list.length}) --</option>` + list.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
@@ -1338,14 +1393,20 @@
     // 8. HALAMAN: REKAPITULASI SISWA & KARTU POIN
     // =========================================================================
     function renderRekapSiswaPage(container) {
+      const counselors = normalizeSettings(db.settings).bkCounselors;
+
       container.innerHTML = `
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div class="flex flex-col sm:flex-row gap-3 justify-between">
             <div class="flex flex-wrap gap-2">
-              <input type="text" id="rekap-search" placeholder="Cari nama atau NISN siswa..." class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs w-64 focus:ring-2 focus:ring-blue-600 outline-none" />
+              <input type="text" id="rekap-search" placeholder="Cari nama atau NISN siswa..." class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs w-60 focus:ring-2 focus:ring-blue-600 outline-none" />
               <select id="rekap-filter-kelas" class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white">
                 <option value="">Semua Kelas</option>
                 ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
+              </select>
+              <select id="rekap-filter-bk" class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+                <option value="">Semua Koordinator BK</option>
+                ${counselors.map((bk, i) => `<option value="${i}">BK ${i + 1}: ${escapeHtml(bk.name || `Koordinator ${i + 1}`)}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -1356,6 +1417,7 @@
                 <tr>
                   <th class="px-4 py-3">Nama Siswa</th>
                   <th class="px-4 py-3">Kelas</th>
+                  <th class="px-4 py-3">Guru BK Pengampu</th>
                   <th class="px-4 py-3 text-center">Skor Awal</th>
                   <th class="px-4 py-3 text-center text-rose-600">Pelanggaran</th>
                   <th class="px-4 py-3 text-center text-emerald-600">Prestasi</th>
@@ -1373,18 +1435,24 @@
       function updateTable() {
         const q = document.getElementById('rekap-search').value.toLowerCase();
         const kls = document.getElementById('rekap-filter-kelas').value;
+        const bkIdx = document.getElementById('rekap-filter-bk').value;
+        const selectedBk = bkIdx !== '' ? counselors[Number(bkIdx)] : null;
+
         const filtered = db.students.filter(s => {
           const matchQ = s.name.toLowerCase().includes(q) || (s.nisn || '').toLowerCase().includes(q);
           const matchK = !kls || s.kelas === kls;
-          return matchQ && matchK;
+          const matchBk = !selectedBk || (Array.isArray(selectedBk.assignedClasses) && selectedBk.assignedClasses.includes(s.kelas));
+          return matchQ && matchK && matchBk;
         });
 
         document.getElementById('rekap-tbody').innerHTML = filtered.length ? filtered.map(s => {
           const sum = getStudentScoreSummary(s.id);
+          const bk = getBkCounselorByClass(s.kelas);
           return `
             <tr class="hover:bg-slate-50">
               <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(s.name)}<div class="text-[10px] text-slate-400 font-normal">${escapeHtml(s.nisn || '-')}</div></td>
               <td class="px-4 py-3 font-medium">${escapeHtml(s.kelas)}</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
               <td class="px-4 py-3 text-center">${sum.initial}</td>
               <td class="px-4 py-3 text-center text-rose-600 font-semibold">-${sum.totalPelanggaran}</td>
               <td class="px-4 py-3 text-center text-emerald-600 font-semibold">+${sum.totalPrestasi}</td>
@@ -1397,11 +1465,12 @@
               </td>
             </tr>
           `;
-        }).join('') : `<tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Data siswa tidak ditemukan.</td></tr>`;
+        }).join('') : `<tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">Data siswa tidak ditemukan.</td></tr>`;
       }
 
       document.getElementById('rekap-search').addEventListener('input', updateTable);
       document.getElementById('rekap-filter-kelas').addEventListener('change', updateTable);
+      document.getElementById('rekap-filter-bk').addEventListener('change', updateTable);
       updateTable();
     }
 
@@ -1409,6 +1478,7 @@
       const st = db.students.find(s => s.id === studentId);
       if (!st) return;
       const sum = getStudentScoreSummary(studentId);
+      const bk = getBkCounselorByClass(st.kelas);
       const modal = document.getElementById('student-detail-modal');
       const body = document.getElementById('student-detail-body');
 
@@ -1416,7 +1486,7 @@
         <div class="flex items-start justify-between pb-4 border-b border-slate-200">
           <div>
             <h3 class="text-lg font-bold text-slate-800">${escapeHtml(st.name)}</h3>
-            <p class="text-xs text-slate-500">Kelas ${escapeHtml(st.kelas)} &bull; NISN: ${escapeHtml(st.nisn || '-')}</p>
+            <p class="text-xs text-slate-500">Kelas ${escapeHtml(st.kelas)} &bull; NISN: ${escapeHtml(st.nisn || '-')} &bull; Guru BK: <strong>${escapeHtml(bk && bk.name ? bk.name : '-')}</strong></p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="printStudentCard('${st.id}')" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
@@ -1479,50 +1549,51 @@
     }
 
     // =========================================================================
-    // 9. HALAMAN: MONITORING GURU BK
+    // 9. HALAMAN: MONITORING GURU BK (FILTER BERDASARKAN KOORDINATOR BK 1 / BK 2)
     // =========================================================================
     function renderMonitoringBKPage(container) {
-      const threshold = Number(db.settings.bkThreshold) || 75;
-      const priorityStudents = db.students
-        .map(s => ({ ...s, summary: getStudentScoreSummary(s.id) }))
-        .filter(s => s.summary.finalScore < threshold || s.summary.totalPelanggaran > 0)
-        .sort((a, b) => a.summary.finalScore - b.summary.finalScore);
-
-      const violRecords = db.records.filter(r => r.type === 'PELANGGARAN');
+      const attentionThreshold = Number(db.settings.bkThreshold) || 75;
+      const priorityThreshold = Number(db.settings.bkPriorityThreshold) || 60;
+      const counselors = normalizeSettings(db.settings).bkCounselors;
 
       container.innerHTML = `
-        <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-xs text-amber-900 flex items-center gap-3">
-          <i class="fa-solid fa-user-shield text-xl text-amber-600"></i>
-          <div>
-            <p class="font-bold">Panel Pemantauan Bimbingan & Konseling (Ambang Batas Skor: ${threshold} Poin)</p>
-            <p class="mt-0.5">Peserta didik dengan skor di bawah ${threshold} otomatis diprioritaskan untuk layanan konseling dan tindak lanjut pembinaan.</p>
+        <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-user-shield text-xl text-amber-600"></i>
+            <div>
+              <p class="font-bold">Panel Pemantauan Bimbingan & Konseling (Perhatian &lt; ${attentionThreshold} | Prioritas &lt; ${priorityThreshold})</p>
+              <p class="mt-0.5">Saring daftar siswa berdasarkan Koordinator/Guru BK yang mengampu masing-masing kelas.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="font-semibold text-amber-950">Filter Guru BK:</label>
+            <select id="bk-monitor-counselor-filter" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-slate-800">
+              <option value="all">Semua Kelas (BK 1 & BK 2)</option>
+              ${counselors.map((bk, i) => `
+                <option value="${i}">BK ${i + 1}: ${escapeHtml(bk.name || `Koordinator ${i + 1}`)} (${bk.assignedClasses.length} kelas)</option>
+              `).join('')}
+            </select>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800">Daftar Prioritas Pembinaan Siswa</div>
+          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-between">
+            <span>Daftar Prioritas Pembinaan Siswa</span>
+            <span id="bk-assigned-classes-badge" class="text-[11px] font-medium text-slate-500"></span>
+          </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
                 <tr>
                   <th class="px-4 py-3">Nama Siswa</th>
                   <th class="px-4 py-3">Kelas</th>
+                  <th class="px-4 py-3">Koordinator BK</th>
                   <th class="px-4 py-3 text-center">Skor Akhir</th>
                   <th class="px-4 py-3">Status</th>
                   <th class="px-4 py-3 text-right">Detail</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${priorityStudents.length ? priorityStudents.map(s => `
-                  <tr>
-                    <td class="px-4 py-3 font-semibold">${escapeHtml(s.name)}</td>
-                    <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
-                    <td class="px-4 py-3 text-center font-extrabold text-rose-600">${s.summary.finalScore}</td>
-                    <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.summary.statusBadge}">${s.summary.statusLabel}</span></td>
-                    <td class="px-4 py-3 text-right"><button onclick="openStudentDetailModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Buka Kartu</button></td>
-                  </tr>
-                `).join('') : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Tidak ada siswa yang memerlukan pembinaan khusus saat ini.</td></tr>`}
-              </tbody>
+              <tbody id="bk-priority-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
@@ -1535,34 +1606,80 @@
                 <tr>
                   <th class="px-4 py-3">Tanggal</th>
                   <th class="px-4 py-3">Siswa</th>
+                  <th class="px-4 py-3">Guru BK</th>
                   <th class="px-4 py-3">Pelanggaran</th>
                   <th class="px-4 py-3">Catatan Tindak Lanjut BK</th>
                   <th class="px-4 py-3 text-right">Simpan</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
-                ${violRecords.length ? violRecords.map(r => {
-                  const st = db.students.find(s => s.id === r.studentId) || { name: 'Siswa', kelas: '-' };
-                  return `
-                    <tr>
-                      <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(r.date)}</td>
-                      <td class="px-4 py-3 font-semibold">${escapeHtml(st.name)} (${escapeHtml(st.kelas)})</td>
-                      <td class="px-4 py-3">${escapeHtml(r.categoryName)}</td>
-                      <td class="px-4 py-3">
-                        <input type="text" id="bk-note-${r.id}" value="${escapeHtml(r.bkFollowUp || '')}" placeholder="Tulis hasil konseling / pembinaan..."
-                          class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
-                      </td>
-                      <td class="px-4 py-3 text-right">
-                        <button onclick="saveBkFollowUp('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Simpan</button>
-                      </td>
-                    </tr>
-                  `;
-                }).join('') : `<tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pelanggaran.</td></tr>`}
-              </tbody>
+              <tbody id="bk-records-tbody" class="divide-y divide-slate-100"></tbody>
             </table>
           </div>
         </div>
       `;
+
+      function refreshBkTables() {
+        const val = document.getElementById('bk-monitor-counselor-filter').value;
+        const selectedBk = val !== 'all' ? counselors[Number(val)] : null;
+        const badgeEl = document.getElementById('bk-assigned-classes-badge');
+
+        if (selectedBk) {
+          badgeEl.textContent = `Kelas Ampuan: ${selectedBk.assignedClasses.join(', ') || '-'}`;
+        } else {
+          badgeEl.textContent = 'Menampilkan seluruh kelas';
+        }
+
+        const classAllowed = (kelas) => !selectedBk || (Array.isArray(selectedBk.assignedClasses) && selectedBk.assignedClasses.includes(kelas));
+
+        const priorityStudents = db.students
+          .filter(s => classAllowed(s.kelas))
+          .map(s => ({ ...s, summary: getStudentScoreSummary(s.id) }))
+          .filter(s => s.summary.finalScore < attentionThreshold || s.summary.totalPelanggaran > 0)
+          .sort((a, b) => a.summary.finalScore - b.summary.finalScore);
+
+        document.getElementById('bk-priority-tbody').innerHTML = priorityStudents.length ? priorityStudents.map(s => {
+          const bk = getBkCounselorByClass(s.kelas);
+          return `
+            <tr>
+              <td class="px-4 py-3 font-semibold">${escapeHtml(s.name)}</td>
+              <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
+              <td class="px-4 py-3 text-center font-extrabold text-rose-600">${s.summary.finalScore}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.summary.statusBadge}">${s.summary.statusLabel}</span></td>
+              <td class="px-4 py-3 text-right"><button onclick="openStudentDetailModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Buka Kartu</button></td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada siswa yang memerlukan pembinaan khusus pada filter ini.</td></tr>`;
+
+        const violRecords = db.records.filter(r => {
+          if (r.type !== 'PELANGGARAN') return false;
+          const st = db.students.find(s => s.id === r.studentId);
+          return st ? classAllowed(st.kelas) : val === 'all';
+        });
+
+        document.getElementById('bk-records-tbody').innerHTML = violRecords.length ? violRecords.map(r => {
+          const st = db.students.find(s => s.id === r.studentId) || { name: 'Siswa', kelas: '-' };
+          const bk = getBkCounselorByClass(st.kelas);
+          return `
+            <tr>
+              <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(r.date)}</td>
+              <td class="px-4 py-3 font-semibold">${escapeHtml(st.name)} (${escapeHtml(st.kelas)})</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
+              <td class="px-4 py-3">${escapeHtml(r.categoryName)}</td>
+              <td class="px-4 py-3">
+                <input type="text" id="bk-note-${r.id}" value="${escapeHtml(r.bkFollowUp || '')}" placeholder="Tulis hasil konseling / pembinaan..."
+                  class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button onclick="saveBkFollowUp('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Simpan</button>
+              </td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pelanggaran pada filter ini.</td></tr>`;
+      }
+
+      document.getElementById('bk-monitor-counselor-filter').addEventListener('change', refreshBkTables);
+      refreshBkTables();
     }
 
     function saveBkFollowUp(recordId) {
@@ -1581,7 +1698,7 @@
       container.innerHTML = `
         <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <h3 class="font-bold text-slate-800 text-base">Ekspor & Cetak Dokumen Resmi Sekolah</h3>
-          <p class="text-xs text-slate-500">Unduh rekapitulasi poin siswa ke format Microsoft Excel (.xlsx) atau cetak laporan resmi lengkap dengan kop surat sekolah.</p>
+          <p class="text-xs text-slate-500">Unduh rekapitulasi poin siswa ke format Microsoft Excel (.xlsx) atau cetak laporan resmi lengkap dengan kop surat sekolah dan tanda tangan Guru BK.</p>
           <div class="flex flex-wrap gap-3 pt-2">
             <button onclick="exportRekapExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 shadow">
               <i class="fa-solid fa-file-excel"></i> Unduh Rekap Excel (.xlsx)
@@ -1597,11 +1714,13 @@
     function exportRekapExcel() {
       const rows = db.students.map((s, idx) => {
         const sum = getStudentScoreSummary(s.id);
+        const bk = getBkCounselorByClass(s.kelas);
         return {
           No: idx + 1,
           NISN: s.nisn || '-',
           'Nama Lengkap': s.name,
           Kelas: s.kelas,
+          'Guru BK Pengampu': bk && bk.name ? bk.name : '-',
           'Skor Awal': sum.initial,
           'Poin Pelanggaran': sum.totalPelanggaran,
           'Poin Prestasi': sum.totalPrestasi,
@@ -1618,14 +1737,17 @@
 
     function printOfficialReport() {
       const area = document.getElementById('print-area');
+      const counselors = normalizeSettings(db.settings).bkCounselors;
       const rows = db.students.map((s, i) => {
         const sum = getStudentScoreSummary(s.id);
+        const bk = getBkCounselorByClass(s.kelas);
         return `
           <tr>
             <td style="border:1px solid #333;padding:5px;text-align:center;">${i + 1}</td>
             <td style="border:1px solid #333;padding:5px;">${escapeHtml(s.nisn || '-')}</td>
             <td style="border:1px solid #333;padding:5px;">${escapeHtml(s.name)}</td>
             <td style="border:1px solid #333;padding:5px;text-align:center;">${escapeHtml(s.kelas)}</td>
+            <td style="border:1px solid #333;padding:5px;">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
             <td style="border:1px solid #333;padding:5px;text-align:center;">-${sum.totalPelanggaran}</td>
             <td style="border:1px solid #333;padding:5px;text-align:center;">+${sum.totalPrestasi}</td>
             <td style="border:1px solid #333;padding:5px;text-align:center;font-weight:bold;">${sum.finalScore}</td>
@@ -1641,21 +1763,36 @@
           <div style="font-size:11px;">${escapeHtml(db.settings.kopAlamat)}</div>
         </div>
         <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:12px;">REKAPITULASI POIN PELANGGARAN & PRESTASI SISWA (TP ${escapeHtml(db.settings.tahunPelajaran)})</h3>
-        <table style="width:100%;border-collapse:collapse;font-size:11px;">
+        <table style="width:100%;border-collapse:collapse;font-size:10px;">
           <thead>
             <tr style="background:#f1f5f9;">
-              <th style="border:1px solid #333;padding:6px;">No</th>
-              <th style="border:1px solid #333;padding:6px;">NISN</th>
-              <th style="border:1px solid #333;padding:6px;">Nama Siswa</th>
-              <th style="border:1px solid #333;padding:6px;">Kelas</th>
-              <th style="border:1px solid #333;padding:6px;">Pelanggaran</th>
-              <th style="border:1px solid #333;padding:6px;">Prestasi</th>
-              <th style="border:1px solid #333;padding:6px;">Skor Akhir</th>
-              <th style="border:1px solid #333;padding:6px;">Keterangan</th>
+              <th style="border:1px solid #333;padding:5px;">No</th>
+              <th style="border:1px solid #333;padding:5px;">NISN</th>
+              <th style="border:1px solid #333;padding:5px;">Nama Siswa</th>
+              <th style="border:1px solid #333;padding:5px;">Kelas</th>
+              <th style="border:1px solid #333;padding:5px;">Guru BK</th>
+              <th style="border:1px solid #333;padding:5px;">Pelanggaran</th>
+              <th style="border:1px solid #333;padding:5px;">Prestasi</th>
+              <th style="border:1px solid #333;padding:5px;">Skor Akhir</th>
+              <th style="border:1px solid #333;padding:5px;">Keterangan</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
         </table>
+        <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;">
+          <div>
+            <div>Koordinator Guru BK 1,</div>
+            <div style="height:52px;"></div>
+            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[0]?.name || '-')}</div>
+            <div>NIP. ${escapeHtml(counselors[0]?.nip || '-')}</div>
+          </div>
+          <div>
+            <div>Koordinator Guru BK 2,</div>
+            <div style="height:52px;"></div>
+            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[1]?.name || '-')}</div>
+            <div>NIP. ${escapeHtml(counselors[1]?.nip || '-')}</div>
+          </div>
+        </div>
       `;
       area.classList.remove('hidden');
       window.print();
@@ -1666,6 +1803,7 @@
       const st = db.students.find(s => s.id === studentId);
       if (!st) return;
       const sum = getStudentScoreSummary(studentId);
+      const bk = getBkCounselorByClass(st.kelas);
       const area = document.getElementById('print-area');
       area.innerHTML = `
         <div style="text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:14px;">
@@ -1674,6 +1812,7 @@
         </div>
         <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:10px;">KARTU POIN KEDISIPLINAN & PRESTASI SISWA</h3>
         <p style="font-size:12px;">Nama: <strong>${escapeHtml(st.name)}</strong> | Kelas: <strong>${escapeHtml(st.kelas)}</strong> | Skor Akhir: <strong>${sum.finalScore}</strong></p>
+        <p style="font-size:11px;margin-top:2px;">Guru BK Pengampu: <strong>${escapeHtml(bk && bk.name ? bk.name : '-')}</strong> (NIP: ${escapeHtml(bk && bk.nip ? bk.nip : '-')})</p>
         <table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:10px;">
           <thead>
             <tr>
@@ -1694,6 +1833,12 @@
             `).join('')}
           </tbody>
         </table>
+        <div style="margin-top:24px;text-align:right;font-size:11px;">
+          <div>Guru BK Pengampu Kelas ${escapeHtml(st.kelas)},</div>
+          <div style="height:50px;"></div>
+          <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(bk && bk.name ? bk.name : '-')}</div>
+          <div>NIP. ${escapeHtml(bk && bk.nip ? bk.nip : '-')}</div>
+        </div>
       `;
       area.classList.remove('hidden');
       window.print();
@@ -1726,23 +1871,28 @@
                   <th class="px-4 py-3">NIS / NISN</th>
                   <th class="px-4 py-3">Nama Lengkap</th>
                   <th class="px-4 py-3">Kelas</th>
+                  <th class="px-4 py-3">Guru BK Pengampu</th>
                   <th class="px-4 py-3">Jenis Kelamin</th>
                   <th class="px-4 py-3 text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${db.students.map(s => `
-                  <tr>
-                    <td class="px-4 py-3 text-slate-500">${escapeHtml(s.nisn || '-')}</td>
-                    <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(s.name)}</td>
-                    <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
-                    <td class="px-4 py-3">${escapeHtml(s.jk || '-')}</td>
-                    <td class="px-4 py-3 text-right space-x-2">
-                      <button onclick="openStudentModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Edit</button>
-                      <button onclick="confirmDeleteStudent('${s.id}')" class="text-rose-600 font-semibold hover:underline">Hapus</button>
-                    </td>
-                  </tr>
-                `).join('')}
+                ${db.students.map(s => {
+                  const bk = getBkCounselorByClass(s.kelas);
+                  return `
+                    <tr>
+                      <td class="px-4 py-3 text-slate-500">${escapeHtml(s.nisn || '-')}</td>
+                      <td class="px-4 py-3 font-semibold text-slate-800">${escapeHtml(s.name)}</td>
+                      <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
+                      <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
+                      <td class="px-4 py-3">${escapeHtml(s.jk || '-')}</td>
+                      <td class="px-4 py-3 text-right space-x-2">
+                        <button onclick="openStudentModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Edit</button>
+                        <button onclick="confirmDeleteStudent('${s.id}')" class="text-rose-600 font-semibold hover:underline">Hapus</button>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
               </tbody>
             </table>
           </div>
@@ -1863,50 +2013,140 @@
     }
 
     // =========================================================================
-    // 12. HALAMAN ADMIN: PENGATURAN SEKOLAH & KATEGORI POIN
+    // 12. HALAMAN ADMIN: PENGATURAN SEKOLAH, 2 KOORDINATOR BK & KATEGORI POIN
     // =========================================================================
+    function renderBkClassCheckboxes(bkIndex, selectedClasses = []) {
+      return CLASSES.map(cls => {
+        const checked = selectedClasses.includes(cls) ? 'checked' : '';
+        return `
+          <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-blue-400 cursor-pointer text-[11px] font-medium text-slate-700">
+            <input type="checkbox" name="bk-${bkIndex}-classes" value="${cls}" ${checked} class="rounded text-blue-700 focus:ring-blue-600" />
+            <span>${cls}</span>
+          </label>
+        `;
+      }).join('');
+    }
+
     function renderPengaturanPage(container) {
+      const settings = normalizeSettings(db.settings);
+      const bk1 = settings.bkCounselors[0];
+      const bk2 = settings.bkCounselors[1];
+
       container.innerHTML = `
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <form id="school-settings-form" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2">Identitas Sekolah & Pengaturan Skor</h3>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
-              <input type="text" id="set-sekolah" value="${escapeHtml(db.settings.kopSekolah)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+          <form id="school-settings-form" class="xl:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-5">
+            <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2.5">Pengaturan Kop Surat, Batas Skor & 2 Koordinator Guru BK</h3>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
+                <input type="text" id="set-sekolah" value="${escapeHtml(settings.kopSekolah)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
+                <input type="text" id="set-alamat" value="${escapeHtml(settings.kopAlamat)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
-              <input type="text" id="set-alamat" value="${escapeHtml(db.settings.kopAlamat)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Skor Awal Siswa</label>
+                <input type="number" id="set-initial" value="${settings.initialScore}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Batas Skor Perlu Perhatian BK</label>
+                <input type="number" id="set-threshold" value="${settings.bkThreshold}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Batas Skor Prioritas Pembinaan BK</label>
+                <input type="number" id="set-priority-threshold" value="${settings.bkPriorityThreshold}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Tahun Pelajaran</label>
-                <input type="text" id="set-tp" value="${escapeHtml(db.settings.tahunPelajaran)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+                <input type="text" id="set-tp" value="${escapeHtml(settings.tahunPelajaran)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Semester</label>
                 <select id="set-semester" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white">
-                  <option value="Ganjil" ${db.settings.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
-                  <option value="Genap" ${db.settings.semester === 'Genap' ? 'selected' : ''}>Genap</option>
+                  <option value="Ganjil" ${settings.semester === 'Ganjil' ? 'selected' : ''}>Ganjil</option>
+                  <option value="Genap" ${settings.semester === 'Genap' ? 'selected' : ''}>Genap</option>
                 </select>
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-3">
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Skor Awal Siswa</label>
-                <input type="number" id="set-initial" value="${db.settings.initialScore}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+
+            <!-- 2 KOORDINATOR / GURU BK BERDASARKAN KELAS YANG DIAMPU -->
+            <div class="pt-2 border-t border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Pembagian 2 Koordinator / Guru BK Berdasarkan Kelas Ampu</h4>
+                  <p class="text-[11px] text-slate-500">Centang kelas yang diampu oleh masing-masing Guru BK (kelas yang dipilih di BK 1 tidak boleh ganda dengan BK 2).</p>
+                </div>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Ambang Batas Pembinaan BK</label>
-                <input type="number" id="set-threshold" value="${db.settings.bkThreshold}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- KOORDINATOR GURU BK 1 -->
+                <div class="p-4 rounded-2xl border border-blue-200 bg-blue-50/40 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-blue-900 uppercase">Koordinator Guru BK 1</span>
+                    <span id="bk-0-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">${bk1.assignedClasses.length} Kelas</span>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Koordinator Guru BK 1</label>
+                    <input type="text" id="set-bk1-name" value="${escapeHtml(bk1.name)}" placeholder="Contoh: Kemiyati, S.Pd."
+                      class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">NIP Koordinator Guru BK 1</label>
+                    <input type="text" id="set-bk1-nip" value="${escapeHtml(bk1.nip)}" placeholder="-"
+                      class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Kelas yang Diampu (BK 1)</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                      ${renderBkClassCheckboxes(0, bk1.assignedClasses)}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- KOORDINATOR GURU BK 2 -->
+                <div class="p-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-emerald-900 uppercase">Koordinator Guru BK 2</span>
+                    <span id="bk-1-count" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">${bk2.assignedClasses.length} Kelas</span>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Koordinator Guru BK 2</label>
+                    <input type="text" id="set-bk2-name" value="${escapeHtml(bk2.name)}" placeholder="Nama lengkap & gelar"
+                      class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">NIP Koordinator Guru BK 2</label>
+                    <input type="text" id="set-bk2-nip" value="${escapeHtml(bk2.nip)}" placeholder="-"
+                      class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1.5">Kelas yang Diampu (BK 2)</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                      ${renderBkClassCheckboxes(1, bk2.assignedClasses)}
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold shadow">Simpan Pengaturan</button>
+
+            <div class="flex justify-end pt-2 border-t border-slate-200">
+              <button type="submit" class="px-5 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-2 shadow">
+                <i class="fa-solid fa-floppy-disk"></i> Simpan Pengaturan Kop Surat & Sistem
+              </button>
+            </div>
           </form>
 
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2">Daftar Kategori Pelanggaran & Prestasi</h3>
-            <div class="space-y-2 max-h-80 overflow-y-auto text-xs">
+            <div class="space-y-2 max-h-[540px] overflow-y-auto text-xs">
               ${db.violationCategories.map(c => `
                 <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 flex justify-between items-center">
                   <span><strong>${escapeHtml(c.code)}</strong> - ${escapeHtml(c.name)}</span>
@@ -1924,18 +2164,55 @@
         </div>
       `;
 
+      // Cegah duplikasi kelas antara BK 1 dan BK 2 secara otomatis saat checkbox dicentang
+      [0, 1].forEach(idx => {
+        const otherIdx = idx === 0 ? 1 : 0;
+        document.querySelectorAll(`input[name="bk-${idx}-classes"]`).forEach(cb => {
+          cb.addEventListener('change', function () {
+            if (this.checked) {
+              const pair = document.querySelector(`input[name="bk-${otherIdx}-classes"][value="${this.value}"]`);
+              if (pair && pair.checked) {
+                pair.checked = false;
+                showToast(`Kelas ${this.value} dipindahkan dari BK ${otherIdx + 1} ke BK ${idx + 1}.`, 'info');
+              }
+            }
+            document.getElementById('bk-0-count').textContent = `${document.querySelectorAll('input[name="bk-0-classes"]:checked').length} Kelas`;
+            document.getElementById('bk-1-count').textContent = `${document.querySelectorAll('input[name="bk-1-classes"]:checked').length} Kelas`;
+          });
+        });
+      });
+
       document.getElementById('school-settings-form').addEventListener('submit', function (e) {
         e.preventDefault();
+        const bk1Classes = Array.from(document.querySelectorAll('input[name="bk-0-classes"]:checked')).map(el => el.value);
+        const bk2Classes = Array.from(document.querySelectorAll('input[name="bk-1-classes"]:checked')).map(el => el.value);
+
         db.settings.kopSekolah = document.getElementById('set-sekolah').value.trim();
         db.settings.kopAlamat = document.getElementById('set-alamat').value.trim();
         db.settings.tahunPelajaran = document.getElementById('set-tp').value.trim();
         db.settings.semester = document.getElementById('set-semester').value;
         db.settings.initialScore = Number(document.getElementById('set-initial').value) || 100;
         db.settings.bkThreshold = Number(document.getElementById('set-threshold').value) || 75;
-        addLog('Memperbarui pengaturan identitas sekolah & parameter skor');
+        db.settings.bkPriorityThreshold = Number(document.getElementById('set-priority-threshold').value) || 60;
+        db.settings.bkCounselors = [
+          {
+            id: 'bk1',
+            name: document.getElementById('set-bk1-name').value.trim(),
+            nip: document.getElementById('set-bk1-nip').value.trim() || '-',
+            assignedClasses: bk1Classes
+          },
+          {
+            id: 'bk2',
+            name: document.getElementById('set-bk2-name').value.trim(),
+            nip: document.getElementById('set-bk2-nip').value.trim() || '-',
+            assignedClasses: bk2Classes
+          }
+        ];
+
+        addLog('Memperbarui pengaturan kop surat, batas skor, dan pembagian 2 Koordinator Guru BK');
         saveDB();
         syncSchoolBranding();
-        showToast('Pengaturan berhasil disimpan.', 'success');
+        showToast('Pengaturan kop surat & 2 Koordinator Guru BK berhasil disimpan.', 'success');
       });
     }
 
