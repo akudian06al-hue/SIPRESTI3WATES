@@ -360,6 +360,28 @@
           <p>3. Klik <strong>Tes & Sinkronkan Sekarang</strong> untuk menguji koneksi dan menyelaraskan data.</p>
         </div>
 
+        <!-- FITUR SEKALI ATUR UNTUK SEMUA DEVICE & AKUN -->
+        <div class="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 text-[11px] text-emerald-950 space-y-2.5">
+          <div>
+            <p class="font-bold text-emerald-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-share-nodes text-emerald-600"></i> Bagikan ke Perangkat / Guru Lain (Sekali Atur oleh Admin)
+            </p>
+            <p class="text-emerald-800 mt-0.5">
+              Agar guru & perangkat lain tidak perlu mengisi pengaturan cloud lagi, gunakan salah satu cara berikut setelah koneksi tersimpan:
+            </p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button type="button" onclick="downloadPreconfiguredHtml()"
+              class="px-3 py-2 rounded-xl bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition">
+              <i class="fa-solid fa-file-code text-emerald-600"></i> Unduh File HTML Siap Pakai
+            </button>
+            <button type="button" onclick="copyConfiguredShareLink()"
+              class="px-3 py-2 rounded-xl bg-white hover:bg-blue-50 text-blue-900 border border-blue-200 font-semibold flex items-center justify-center gap-1.5 shadow-2xs transition">
+              <i class="fa-solid fa-link text-blue-600"></i> Salin Tautan Auto-Connect
+            </button>
+          </div>
+        </div>
+
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
           <button type="button" onclick="testAndSyncSupabaseNow()"
             class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs">
@@ -668,6 +690,21 @@
 
     function getSupabaseConfig() {
       try {
+        // 1. Cek parameter URL (?sb_url=...&sb_key=...) jika dibuka dari tautan yang dibagikan Admin
+        const params = new URLSearchParams(window.location.search);
+        const paramUrl = (params.get('sb_url') || '').trim();
+        const paramKey = (params.get('sb_key') || '').trim();
+        if (paramUrl.startsWith('https://') && paramKey.length > 20) {
+          const cleanParamUrl = paramUrl.replace(/\/+$/, '');
+          localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: cleanParamUrl, anonKey: paramKey }));
+          if (window.history && window.history.replaceState) {
+            const cleanUrl = window.location.pathname + window.location.hash;
+            window.history.replaceState({}, document.title, cleanUrl);
+          }
+          return { url: cleanParamUrl, anonKey: paramKey, isConfigured: true };
+        }
+
+        // 2. Cek konfigurasi yang tersimpan di browser atau yang sudah tertanam permanen di file HTML
         const saved = JSON.parse(localStorage.getItem(SB_CONFIG_STORAGE_KEY) || '{}');
         const url = (saved.url || SUPABASE_URL || '').trim();
         const anonKey = (saved.anonKey || SUPABASE_ANON_KEY || '').trim();
@@ -680,6 +717,70 @@
       } catch (e) {
         return { url: '', anonKey: '', isConfigured: false };
       }
+    }
+
+    function downloadPreconfiguredHtml() {
+      if (!isAdminUser()) return;
+      const urlInput = document.getElementById('cfg-sb-url').value.trim().replace(/\/+$/, '');
+      const keyInput = document.getElementById('cfg-sb-key').value.trim();
+
+      if (!urlInput.startsWith('https://') || urlInput.includes('GANTI_DENGAN') || keyInput.length < 20 || keyInput.includes('GANTI_DENGAN')) {
+        showToast('Isi Project URL dan Anon Key Supabase yang valid terlebih dahulu.', 'warning');
+        return;
+      }
+
+      // Simpan ke localStorage sekaligus tanamkan permanen ke dalam source HTML yang diunduh
+      localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: urlInput, anonKey: keyInput }));
+      let htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      htmlSource = htmlSource.replace(
+        /const SUPABASE_URL = ['"][^'"]*['"];/,
+        `const SUPABASE_URL = ${JSON.stringify(urlInput)};`
+      );
+      htmlSource = htmlSource.replace(
+        /const SUPABASE_ANON_KEY = ['"][^'"]*['"];/,
+        `const SUPABASE_ANON_KEY = ${JSON.stringify(keyInput)};`
+      );
+
+      const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+      const dlUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = 'SIPRESTI_SMPN3Wates_CloudReady.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(dlUrl);
+
+      showToast('File HTML siap pakai berhasil diunduh! File ini otomatis terhubung ke Supabase di semua perangkat.', 'success');
+    }
+
+    function copyConfiguredShareLink() {
+      if (!isAdminUser()) return;
+      const urlInput = document.getElementById('cfg-sb-url').value.trim().replace(/\/+$/, '');
+      const keyInput = document.getElementById('cfg-sb-key').value.trim();
+
+      if (!urlInput.startsWith('https://') || urlInput.includes('GANTI_DENGAN') || keyInput.length < 20 || keyInput.includes('GANTI_DENGAN')) {
+        showToast('Isi Project URL dan Anon Key Supabase yang valid terlebih dahulu.', 'warning');
+        return;
+      }
+
+      localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url: urlInput, anonKey: keyInput }));
+      const baseUrl = window.location.href.split('?')[0].split('#')[0];
+      const shareUrl = `${baseUrl}?sb_url=${encodeURIComponent(urlInput)}&sb_key=${encodeURIComponent(keyInput)}`;
+
+      const tempInput = document.createElement('textarea');
+      tempInput.value = shareUrl;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast('Tautan Auto-Connect berhasil disalin! Bagikan tautan ini ke guru/perangkat lain.', 'success');
+      } catch (e) {
+        showToast('Gagal menyalin tautan otomatis.', 'error');
+      }
+      document.body.removeChild(tempInput);
     }
 
     function updateCloudBadge(status = 'local') {
