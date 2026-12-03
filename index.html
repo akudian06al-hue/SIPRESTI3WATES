@@ -14,8 +14,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <!-- SheetJS (XLSX) untuk Import Data Siswa Excel -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <!-- html2pdf.js untuk Unduh Laporan Langsung ke PDF -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <!-- jsPDF untuk membuat file PDF asli secara langsung -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     body {
       font-family: 'Inter', sans-serif;
@@ -1477,7 +1477,8 @@
         <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
           <div class="flex flex-col sm:flex-row gap-3 justify-between">
             <div class="flex flex-wrap gap-2">
-              <input type="text" id="rekap-search" placeholder="Cari nama atau NISN siswa..." class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs w-60 focus:ring-2 focus:ring-blue-600 outline-none" />
+              <input type="text" id="rekap-search" placeholder="Cari nama atau NISN siswa..."
+                class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs w-60 focus:ring-2 focus:ring-blue-600 outline-none" />
               <select id="rekap-filter-kelas" class="px-3.5 py-2 border border-slate-300 rounded-xl text-xs bg-white">
                 <option value="">Semua Kelas</option>
                 ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
@@ -1557,6 +1558,7 @@
       if (!st) return;
       const sum = getStudentScoreSummary(studentId);
       const bk = getBkCounselorByClass(st.kelas);
+
       const modal = document.getElementById('student-detail-modal');
       const body = document.getElementById('student-detail-body');
 
@@ -1567,10 +1569,10 @@
             <p class="text-xs text-slate-500">Kelas ${escapeHtml(st.kelas)} &bull; NISN: ${escapeHtml(st.nisn || '-')} &bull; Guru BK: <strong>${escapeHtml(bk && bk.name ? bk.name : '-')}</strong></p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="downloadStudentCardPdf('${st.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5">
+            <button onclick="downloadStudentCardPdf('${st.id}')" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs">
               <i class="fa-solid fa-file-pdf"></i> Unduh PDF Kartu Poin
             </button>
-            <button onclick="document.getElementById('student-detail-modal').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600">
+            <button onclick="document.getElementById('student-detail-modal').classList.add('hidden'); document.getElementById('student-detail-modal').classList.remove('flex');" class="p-1.5 text-slate-400 hover:text-slate-600">
               <i class="fa-solid fa-xmark text-xl"></i>
             </button>
           </div>
@@ -1629,185 +1631,492 @@
     }
 
     // =========================================================================
-    // 10. HALAMAN: LAPORAN & UNDUH PDF RESMI
+    // 9. HALAMAN: MONITORING GURU BK (FILTER BERDASARKAN KOORDINATOR BK 1 / BK 2)
+    // =========================================================================
+    function renderMonitoringBKPage(container) {
+      const attentionThreshold = Number(db.settings.bkThreshold) || 75;
+      const priorityThreshold = Number(db.settings.bkPriorityThreshold) || 60;
+      const counselors = normalizeSettings(db.settings).bkCounselors;
+
+      container.innerHTML = `
+        <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <i class="fa-solid fa-user-shield text-xl text-amber-600"></i>
+            <div>
+              <p class="font-bold">Panel Pemantauan Bimbingan & Konseling (Perhatian &lt; ${attentionThreshold} | Prioritas &lt; ${priorityThreshold})</p>
+              <p class="mt-0.5">Saring daftar siswa berdasarkan Koordinator/Guru BK yang mengampu masing-masing kelas.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <label class="font-semibold text-amber-950">Filter Guru BK:</label>
+            <select id="bk-monitor-counselor-filter" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-slate-800">
+              <option value="all">Semua Kelas (BK 1 & BK 2)</option>
+              ${counselors.map((bk, i) => `
+                <option value="${i}">BK ${i + 1}: ${escapeHtml(bk.name || `Koordinator ${i + 1}`)} (${bk.assignedClasses.length} kelas)</option>
+              `).join('')}
+            </select>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-between">
+            <span>Daftar Prioritas Pembinaan Siswa</span>
+            <span id="bk-assigned-classes-badge" class="text-[11px] font-medium text-slate-500"></span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
+                <tr>
+                  <th class="px-4 py-3">Nama Siswa</th>
+                  <th class="px-4 py-3">Kelas</th>
+                  <th class="px-4 py-3">Koordinator BK</th>
+                  <th class="px-4 py-3 text-center">Skor Akhir</th>
+                  <th class="px-4 py-3">Status</th>
+                  <th class="px-4 py-3 text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody id="bk-priority-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800">Catat Tindak Lanjut Konseling pada Riwayat Pelanggaran</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
+                <tr>
+                  <th class="px-4 py-3">Tanggal</th>
+                  <th class="px-4 py-3">Siswa</th>
+                  <th class="px-4 py-3">Guru BK</th>
+                  <th class="px-4 py-3">Pelanggaran</th>
+                  <th class="px-4 py-3">Catatan Tindak Lanjut BK</th>
+                  <th class="px-4 py-3 text-right">Simpan</th>
+                </tr>
+              </thead>
+              <tbody id="bk-records-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      function refreshBkTables() {
+        const val = document.getElementById('bk-monitor-counselor-filter').value;
+        const selectedBk = val !== 'all' ? counselors[Number(val)] : null;
+        const badgeEl = document.getElementById('bk-assigned-classes-badge');
+        if (selectedBk) {
+          badgeEl.textContent = `Kelas Ampuan: ${selectedBk.assignedClasses.join(', ') || '-'}`;
+        } else {
+          badgeEl.textContent = 'Menampilkan seluruh kelas';
+        }
+
+        const classAllowed = (kelas) => !selectedBk || (Array.isArray(selectedBk.assignedClasses) && selectedBk.assignedClasses.includes(kelas));
+
+        const priorityStudents = db.students
+          .filter(s => classAllowed(s.kelas))
+          .map(s => ({ ...s, summary: getStudentScoreSummary(s.id) }))
+          .filter(s => s.summary.finalScore < attentionThreshold || s.summary.totalPelanggaran > 0)
+          .sort((a, b) => a.summary.finalScore - b.summary.finalScore);
+
+        document.getElementById('bk-priority-tbody').innerHTML = priorityStudents.length ? priorityStudents.map(s => {
+          const bk = getBkCounselorByClass(s.kelas);
+          return `
+            <tr>
+              <td class="px-4 py-3 font-semibold">${escapeHtml(s.name)}</td>
+              <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
+              <td class="px-4 py-3 text-center font-extrabold text-rose-600">${s.summary.finalScore}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.summary.statusBadge}">${s.summary.statusLabel}</span></td>
+              <td class="px-4 py-3 text-right"><button onclick="openStudentDetailModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Buka Kartu</button></td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada siswa yang memerlukan pembinaan khusus pada filter ini.</td></tr>`;
+
+        const violRecords = db.records.filter(r => {
+          if (r.type !== 'PELANGGARAN') return false;
+          const st = db.students.find(s => s.id === r.studentId);
+          return st ? classAllowed(st.kelas) : val === 'all';
+        });
+
+        document.getElementById('bk-records-tbody').innerHTML = violRecords.length ? violRecords.map(r => {
+          const st = db.students.find(s => s.id === r.studentId) || { name: 'Siswa', kelas: '-' };
+          const bk = getBkCounselorByClass(st.kelas);
+          return `
+            <tr>
+              <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(r.date)}</td>
+              <td class="px-4 py-3 font-semibold">${escapeHtml(st.name)} (${escapeHtml(st.kelas)})</td>
+              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
+              <td class="px-4 py-3">${escapeHtml(r.categoryName)}</td>
+              <td class="px-4 py-3">
+                <input type="text" id="bk-note-${r.id}" value="${escapeHtml(r.bkFollowUp || '')}"
+                  placeholder="Tulis hasil konseling / pembinaan..."
+                  class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
+              </td>
+              <td class="px-4 py-3 text-right">
+                <button onclick="saveBkFollowUp('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Simpan</button>
+              </td>
+            </tr>
+          `;
+        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pelanggaran pada filter ini.</td></tr>`;
+      }
+
+      document.getElementById('bk-monitor-counselor-filter').addEventListener('change', refreshBkTables);
+      refreshBkTables();
+    }
+
+    function saveBkFollowUp(recordId) {
+      const rec = db.records.find(r => r.id === recordId);
+      if (!rec) return;
+      rec.bkFollowUp = document.getElementById(`bk-note-${recordId}`).value.trim();
+      addLog(`Memperbarui tindak lanjut BK pada catatan ${recordId}`);
+      saveDB();
+      showToast('Tindak lanjut BK berhasil disimpan.', 'success');
+    }
+
+    // =========================================================================
+    // 10. HALAMAN: LAPORAN & UNDUH PDF RESMI (PER KELAS & PER MURID)
     // =========================================================================
     function renderLaporanPage(container) {
       container.innerHTML = `
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <!-- KARTU 1: LAPORAN REKAPITULASI PER KELAS / SEMUA KELAS (PDF) -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-4">
-              <div class="flex items-center gap-3 pb-3 border-b border-slate-200">
-                <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg">
-                  <i class="fa-solid fa-users-rectangle"></i>
-                </div>
-                <div>
-                  <h3 class="font-bold text-slate-800 text-base">Laporan Rekapitulasi Per Kelas (PDF)</h3>
-                  <p class="text-xs text-slate-500">Unduh laporan resmi dalam format PDF berdasarkan kelas yang dipilih.</p>
-                </div>
+          <!-- Laporan Rekapitulasi Per Kelas (Unduh PDF) -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
+                <i class="fa-solid fa-users-rectangle"></i>
               </div>
-
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas Laporan</label>
-                <select id="lap-filter-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                  <option value="">Semua Kelas (Seluruh Siswa)</option>
-                  ${CLASSES.map(c => `<option value="${c}">Kelas ${c}</option>`).join('')}
-                </select>
-                <p id="lap-kelas-bk-info" class="text-[11px] text-slate-500 mt-1.5">Diketahui oleh Kepala Sekolah (${escapeHtml(db.settings.kepalaSekolah || 'Belum diisi')}) & Koordinator Guru BK</p>
+                <h3 class="font-bold text-slate-800 text-sm sm:text-base">Laporan Rekapitulasi Per Kelas (PDF)</h3>
+                <p class="text-xs text-slate-500">Unduh laporan resmi dalam bentuk PDF berdasarkan kelas yang dipilih.</p>
               </div>
             </div>
 
-            <div class="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
-              <button onclick="downloadOfficialReportPdf()" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow">
-                <i class="fa-solid fa-file-pdf"></i> Unduh Laporan Resmi Per Kelas (PDF)
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas Laporan</label>
+              <select id="lap-filter-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                <option value="">Semua Kelas (Seluruh Siswa)</option>
+                ${CLASSES.map(c => `<option value="${c}">Kelas ${c}</option>`).join('')}
+              </select>
+              <p id="lap-kelas-signer-info" class="text-[11px] text-slate-500 mt-1.5">Mengetahui Kepala Sekolah & Koordinator Guru BK</p>
+            </div>
+
+            <div class="pt-1">
+              <button type="button" onclick="downloadOfficialReportPdf()" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow">
+                <i class="fa-solid fa-file-pdf"></i> Unduh PDF Laporan Kelas
               </button>
             </div>
           </div>
 
-          <!-- KARTU 2: LAPORAN / KARTU POIN PER MURID (PDF) -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
-            <div class="space-y-4">
-              <div class="flex items-center gap-3 pb-3 border-b border-slate-200">
-                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
-                  <i class="fa-solid fa-id-card"></i>
-                </div>
-                <div>
-                  <h3 class="font-bold text-slate-800 text-base">Laporan & Kartu Poin Per Murid (PDF)</h3>
-                  <p class="text-xs text-slate-500">Unduh kartu poin dan riwayat lengkap per peserta didik dalam format PDF.</p>
-                </div>
+          <!-- Kartu Poin Per Murid (Unduh PDF) -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                <i class="fa-solid fa-id-card"></i>
               </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Kelas</label>
-                  <select id="lap-murid-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                    <option value="">-- Pilih Kelas --</option>
-                    ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik</label>
-                  <select id="lap-murid-id" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
-                    <option value="">-- Pilih Kelas Dahulu --</option>
-                  </select>
-                </div>
+              <div>
+                <h3 class="font-bold text-slate-800 text-sm sm:text-base">Kartu Poin Per Murid (PDF)</h3>
+                <p class="text-xs text-slate-500">Unduh kartu poin riwayat pelanggaran & prestasi per peserta didik dalam PDF.</p>
               </div>
-              <p id="lap-murid-bk-info" class="text-[11px] text-slate-500">Diketahui oleh Kepala Sekolah (${escapeHtml(db.settings.kepalaSekolah || 'Belum diisi')}) & Guru BK Pengampu Kelas</p>
             </div>
 
-            <div class="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
-              <button onclick="downloadSelectedStudentPdf()" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow">
-                <i class="fa-solid fa-file-pdf"></i> Unduh Kartu Poin Per Murid (PDF)
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Kelas</label>
+                <select id="lap-murid-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                  <option value="">-- Pilih Kelas --</option>
+                  ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik</label>
+                <select id="lap-murid-select" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs sm:text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                  <option value="">-- Pilih Kelas Dahulu --</option>
+                </select>
+              </div>
+            </div>
+            <p id="lap-murid-signer-info" class="text-[11px] text-slate-500">Diketahui oleh Kepala Sekolah & Guru BK Pengampu Kelas</p>
+
+            <div class="pt-1">
+              <button type="button" onclick="handleDownloadSelectedStudentPdf()" class="w-full px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow">
+                <i class="fa-solid fa-file-pdf"></i> Unduh PDF Kartu Murid
               </button>
             </div>
           </div>
         </div>
       `;
 
-      document.getElementById('lap-filter-kelas').addEventListener('change', function () {
-        const kls = this.value;
-        const infoEl = document.getElementById('lap-kelas-bk-info');
-        const kepsekName = db.settings.kepalaSekolah || 'Belum diisi';
-        if (!kls) {
-          infoEl.textContent = `Diketahui oleh Kepala Sekolah (${kepsekName}) & Koordinator Guru BK`;
-          return;
+      const lapKelasSelect = document.getElementById('lap-filter-kelas');
+      const lapKelasSigner = document.getElementById('lap-kelas-signer-info');
+      lapKelasSelect.addEventListener('change', function () {
+        if (this.value) {
+          const bk = getBkCounselorByClass(this.value);
+          lapKelasSigner.textContent = `Diketahui Kepala Sekolah & Guru BK Kelas ${this.value}: ${bk && bk.name ? bk.name : '-'}`;
+        } else {
+          lapKelasSigner.textContent = 'Mengetahui Kepala Sekolah & Koordinator Guru BK';
         }
-        const bk = getBkCounselorByClass(kls);
-        infoEl.textContent = `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu (${bk && bk.name ? bk.name : '-'})`;
       });
 
-      document.getElementById('lap-murid-kelas').addEventListener('change', function () {
+      const muridKelasSelect = document.getElementById('lap-murid-kelas');
+      const muridSelect = document.getElementById('lap-murid-select');
+      const muridSigner = document.getElementById('lap-murid-signer-info');
+
+      muridKelasSelect.addEventListener('change', function () {
         const kls = this.value;
-        const stSelect = document.getElementById('lap-murid-id');
-        const infoEl = document.getElementById('lap-murid-bk-info');
-        const kepsekName = db.settings.kepalaSekolah || 'Belum diisi';
         const bk = getBkCounselorByClass(kls);
-        infoEl.textContent = kls
-          ? `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu (${bk && bk.name ? bk.name : '-'})`
-          : `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu Kelas`;
+        muridSigner.textContent = kls
+          ? `Diketahui Kepala Sekolah & Guru BK Pengampu: ${bk && bk.name ? bk.name : '-'}`
+          : 'Diketahui oleh Kepala Sekolah & Guru BK Pengampu Kelas';
 
         const list = db.students.filter(s => s.kelas === kls).sort((a, b) => a.name.localeCompare(b.name));
-        stSelect.innerHTML = list.length
-          ? `<option value="">-- Pilih Murid (${list.length}) --</option>` + list.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
-          : `<option value="">-- Tidak ada siswa di kelas ini --</option>`;
+        muridSelect.innerHTML = list.length
+          ? `<option value="">-- Pilih Siswa (${list.length}) --</option>` + list.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
+          : `<option value="">-- Belum ada siswa di kelas ini --</option>`;
       });
     }
 
-    function downloadSelectedStudentPdf() {
-      const stId = document.getElementById('lap-murid-id')?.value;
+    function handleDownloadSelectedStudentPdf() {
+      const stId = document.getElementById('lap-murid-select')?.value;
       if (!stId) {
-        showToast('Pilih kelas dan nama murid terlebih dahulu.', 'warning');
+        showToast('Pilih kelas dan nama peserta didik terlebih dahulu.', 'warning');
         return;
       }
       downloadStudentCardPdf(stId);
     }
 
-    function generatePdfFromHtml(htmlContent, filename) {
-      const wrapper = document.createElement('div');
-      wrapper.style.position = 'fixed';
-      wrapper.style.left = '-9999px';
-      wrapper.style.top = '0';
-      wrapper.style.width = '210mm';
-      wrapper.style.background = '#ffffff';
-      wrapper.style.color = '#000000';
-      wrapper.style.padding = '12mm 14mm';
-      wrapper.style.fontFamily = "'Inter', Arial, sans-serif";
-      wrapper.innerHTML = htmlContent;
-      document.body.appendChild(wrapper);
+    function getJsPdfConstructor() {
+      if (window.jspdf && typeof window.jspdf.jsPDF === 'function') {
+        return window.jspdf.jsPDF;
+      }
+      if (typeof window.jsPDF === 'function') {
+        return window.jsPDF;
+      }
+      return null;
+    }
 
-      if (typeof html2pdf !== 'undefined') {
-        const opt = {
-          margin: [8, 8, 8, 8],
-          filename: filename,
-          image: { type: 'jpeg', quality: 0.98 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    function detectImageFormat(dataUrl = '') {
+      if (!dataUrl || typeof dataUrl !== 'string') return null;
+      if (dataUrl.includes('image/png')) return 'PNG';
+      if (dataUrl.includes('image/jpeg') || dataUrl.includes('image/jpg')) return 'JPEG';
+      if (dataUrl.includes('image/webp')) return 'WEBP';
+      return 'PNG';
+    }
+
+    function getImageDimensions(dataUrl) {
+      return new Promise((resolve) => {
+        if (!dataUrl) {
+          resolve({ width: 0, height: 0 });
+          return;
+        }
+        const img = new Image();
+        img.onload = function () {
+          resolve({ width: img.naturalWidth || img.width || 100, height: img.naturalHeight || img.height || 50 });
         };
-        html2pdf().set(opt).from(wrapper).save().then(() => {
-          document.body.removeChild(wrapper);
-          showToast(`File ${filename} berhasil diunduh.`, 'success');
-        }).catch(() => {
-          document.body.removeChild(wrapper);
-          const area = document.getElementById('print-area');
-          area.innerHTML = htmlContent;
-          area.classList.remove('hidden');
-          window.print();
-          area.classList.add('hidden');
-        });
-      } else {
-        document.body.removeChild(wrapper);
-        const area = document.getElementById('print-area');
-        area.innerHTML = htmlContent;
-        area.classList.remove('hidden');
-        window.print();
-        area.classList.add('hidden');
-      }
+        img.onerror = function () {
+          resolve({ width: 0, height: 0 });
+        };
+        img.src = dataUrl;
+      });
     }
 
-    function buildKopSuratHtml() {
+    async function appendKopSuratToPdf(doc, marginX, pageWidth, startY) {
+      let y = startY;
+      const contentWidth = pageWidth - marginX * 2;
+
       if (db.settings.kopImage) {
-        return `
-          <div style="margin-bottom:14px;text-align:center;">
-            <img src="${db.settings.kopImage}" alt="Kop Surat Sekolah" style="width:100%;max-height:145px;object-fit:contain;display:block;margin:0 auto;" />
-          </div>
-        `;
+        const fmt = detectImageFormat(db.settings.kopImage);
+        const dims = await getImageDimensions(db.settings.kopImage);
+        if (dims.width > 0 && dims.height > 0 && fmt) {
+          const maxW = contentWidth;
+          const maxH = 34;
+          let drawW = maxW;
+          let drawH = (dims.height / dims.width) * drawW;
+          if (drawH > maxH) {
+            drawH = maxH;
+            drawW = (dims.width / dims.height) * drawH;
+          }
+          const drawX = marginX + (contentWidth - drawW) / 2;
+          try {
+            doc.addImage(db.settings.kopImage, fmt, drawX, y, drawW, drawH);
+            y += drawH + 3;
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.7);
+            doc.line(marginX, y, pageWidth - marginX, y);
+            return y + 6;
+          } catch (e) {
+            // Jika gagal membaca format gambar kop, lanjutkan ke kop teks
+          }
+        }
       }
-      const logoHtml = db.settings.schoolLogo
-        ? `<img src="${db.settings.schoolLogo}" alt="Logo" style="width:62px;height:62px;object-fit:contain;" />`
-        : '';
-      return `
-        <div style="display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;text-align:center;">
-          ${logoHtml}
-          <div>
-            <div style="font-size:12px;font-weight:bold;white-space:pre-line;">${escapeHtml(db.settings.kopInstansi)}</div>
-            <div style="font-size:18px;font-weight:800;">${escapeHtml(db.settings.kopSekolah)}</div>
-            <div style="font-size:11px;">${escapeHtml(db.settings.kopAlamat)}</div>
-          </div>
-        </div>
-      `;
+
+      let textStartX = pageWidth / 2;
+      let textAlign = 'center';
+
+      if (db.settings.schoolLogo) {
+        const logoFmt = detectImageFormat(db.settings.schoolLogo);
+        const logoDims = await getImageDimensions(db.settings.schoolLogo);
+        if (logoDims.width > 0 && logoDims.height > 0 && logoFmt) {
+          const logoSize = 15;
+          try {
+            doc.addImage(db.settings.schoolLogo, logoFmt, marginX + 2, y, logoSize, logoSize);
+            textStartX = marginX + 22;
+            textAlign = 'left';
+          } catch (e) {
+            // Abaikan bila logo gagal dimuat
+          }
+        }
+      }
+
+      doc.setTextColor(0, 0, 0);
+      const instansiLines = String(db.settings.kopInstansi || '').split('\n').map(s => s.trim()).filter(Boolean);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(9.5);
+      instansiLines.forEach((line) => {
+        doc.text(line, textStartX, y + 3.5, { align: textAlign });
+        y += 4.2;
+      });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text(String(db.settings.kopSekolah || 'SMP NEGERI 3 WATES'), textStartX, y + 4, { align: textAlign });
+      y += 5.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(String(db.settings.kopAlamat || ''), textStartX, y + 3, { align: textAlign });
+      y += 6.5;
+
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.7);
+      doc.line(marginX, y, pageWidth - marginX, y);
+      doc.setLineWidth(0.3);
+      doc.line(marginX, y + 1.2, pageWidth - marginX, y + 1.2);
+
+      return y + 7;
     }
 
-    function downloadOfficialReportPdf() {
+    function drawTableRow(doc, cols, rowY, fontSize = 8, isHeader = false, fillRgb = null) {
+      const lineHeight = fontSize * 0.44;
+      const cellPadTop = 2.2;
+      const cellPadBottom = 2.2;
+
+      const wrappedCells = cols.map((col) => {
+        const innerWidth = Math.max(4, col.width - 3);
+        const rawText = String(col.text ?? '-');
+        const paragraphs = rawText.split('\n');
+        let lines = [];
+        paragraphs.forEach((p) => {
+          const splitLines = doc.splitTextToSize(p, innerWidth);
+          lines = lines.concat(splitLines.length ? splitLines : ['']);
+        });
+        return {
+          lines,
+          align: col.align || 'left',
+          bold: isHeader ? true : Boolean(col.bold),
+          color: col.color || [0, 0, 0]
+        };
+      });
+
+      const maxLines = Math.max(1, ...wrappedCells.map(c => c.lines.length));
+      const rowHeight = maxLines * lineHeight + cellPadTop + cellPadBottom;
+
+      let curX = cols[0].x;
+      wrappedCells.forEach((cell, idx) => {
+        const col = cols[idx];
+        if (fillRgb) {
+          doc.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          doc.rect(curX, rowY, col.width, rowHeight, 'FD');
+        } else {
+          doc.setDrawColor(60, 60, 60);
+          doc.setLineWidth(0.25);
+          doc.rect(curX, rowY, col.width, rowHeight, 'S');
+        }
+
+        doc.setFont('helvetica', cell.bold ? 'bold' : 'normal');
+        doc.setFontSize(fontSize);
+        doc.setTextColor(cell.color[0], cell.color[1], cell.color[2]);
+
+        cell.lines.forEach((lineStr, lIdx) => {
+          const textY = rowY + cellPadTop + lineHeight * (lIdx + 0.8);
+          let textX = curX + 1.5;
+          if (cell.align === 'center') {
+            textX = curX + col.width / 2;
+          } else if (cell.align === 'right') {
+            textX = curX + col.width - 1.5;
+          }
+          doc.text(lineStr, textX, textY, { align: cell.align });
+        });
+
+        curX += col.width;
+      });
+
+      return rowHeight;
+    }
+
+    function renderSignatureBlock(doc, marginX, pageWidth, pageHeight, y, isSingleClass, className, classBk, counselors, kepsekName, kepsekNip) {
+      const neededHeight = 42;
+      if (y + neededHeight > pageHeight - 12) {
+        doc.addPage();
+        y = 18;
+      }
+
+      const dateStr = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(9);
+
+      if (isSingleClass) {
+        const leftX = marginX + 6;
+        const rightX = pageWidth - marginX - 62;
+
+        doc.setFont('helvetica', 'normal');
+        doc.text('Mengetahui,', leftX, y);
+        doc.text('Kepala Sekolah', leftX, y + 4.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(kepsekName, leftX, y + 24);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${kepsekNip}`, leftX, y + 28.5);
+
+        doc.text(`Wates, ${dateStr}`, rightX, y);
+        doc.text(`Guru BK Pengampu Kelas ${className},`, rightX, y + 4.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(classBk && classBk.name ? classBk.name : '-', rightX, y + 24);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${classBk && classBk.nip ? classBk.nip : '-'}`, rightX, y + 28.5);
+      } else {
+        const colW = (pageWidth - marginX * 2) / 3;
+        const x1 = marginX;
+        const x2 = marginX + colW;
+        const x3 = marginX + colW * 2;
+
+        doc.setFont('helvetica', 'normal');
+        doc.text('Koordinator Guru BK 1,', x1, y);
+        doc.setFont('helvetica', 'bold');
+        doc.text(counselors[0]?.name || '-', x1, y + 24);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${counselors[0]?.nip || '-'}`, x1, y + 28.5);
+
+        doc.text('Mengetahui,', x2, y);
+        doc.text('Kepala Sekolah', x2, y + 4.5);
+        doc.setFont('helvetica', 'bold');
+        doc.text(kepsekName, x2, y + 24);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${kepsekNip}`, x2, y + 28.5);
+
+        doc.text('Koordinator Guru BK 2,', x3, y);
+        doc.setFont('helvetica', 'bold');
+        doc.text(counselors[1]?.name || '-', x3, y + 24);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`NIP. ${counselors[1]?.nip || '-'}`, x3, y + 28.5);
+      }
+    }
+
+    async function downloadOfficialReportPdf() {
+      const jsPDF = getJsPdfConstructor();
+      if (!jsPDF) {
+        showToast('Pustaka jsPDF tidak tersedia. Memuat dialog cetak standar...', 'warning');
+        window.print();
+        return;
+      }
+
       const klsEl = document.getElementById('lap-filter-kelas');
       const selectedKelas = klsEl ? klsEl.value : '';
       const targetStudents = selectedKelas
@@ -1824,92 +2133,103 @@
       const kepsekName = (db.settings.kepalaSekolah || '').trim() || '........................................';
       const kepsekNip = (db.settings.nipKepsek || '').trim() || '-';
 
-      const rows = targetStudents.map((s, i) => {
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 12;
+
+      let y = await appendKopSuratToPdf(doc, marginX, pageWidth, 12);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(0, 0, 0);
+      const titleText = `REKAPITULASI POIN PELANGGARAN & PRESTASI SISWA ${selectedKelas ? `KELAS ${selectedKelas}` : 'SEMUA KELAS'}`;
+      doc.text(titleText, pageWidth / 2, y, { align: 'center' });
+      y += 4.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text(`Tahun Pelajaran ${db.settings.tahunPelajaran} • Semester ${db.settings.semester}`, pageWidth / 2, y, { align: 'center' });
+      y += 6;
+
+      const usableW = pageWidth - marginX * 2;
+      const widths = [
+        usableW * 0.05,
+        usableW * 0.11,
+        usableW * 0.23,
+        usableW * 0.08,
+        usableW * 0.15,
+        usableW * 0.09,
+        usableW * 0.09,
+        usableW * 0.09,
+        usableW * 0.17
+      ];
+
+      const buildHeaderCols = () => {
+        const labels = ['No', 'NISN', 'Nama Siswa', 'Kelas', 'Guru BK', 'Langgar', 'Prestasi', 'Skor', 'Status'];
+        let x = marginX;
+        return labels.map((lbl, idx) => {
+          const c = { x, width: widths[idx], text: lbl, align: idx === 0 || idx === 3 || (idx >= 5 && idx <= 7) ? 'center' : 'left' };
+          x += widths[idx];
+          return c;
+        });
+      };
+
+      y += drawTableRow(doc, buildHeaderCols(), y, 7.5, true, [241, 245, 249]);
+
+      targetStudents.forEach((s, i) => {
         const sum = getStudentScoreSummary(s.id);
         const bk = getBkCounselorByClass(s.kelas);
-        return `
-          <tr>
-            <td style="border:1px solid #333;padding:5px;text-align:center;">${i + 1}</td>
-            <td style="border:1px solid #333;padding:5px;">${escapeHtml(s.nisn || '-')}</td>
-            <td style="border:1px solid #333;padding:5px;">${escapeHtml(s.name)}</td>
-            <td style="border:1px solid #333;padding:5px;text-align:center;">${escapeHtml(s.kelas)}</td>
-            <td style="border:1px solid #333;padding:5px;">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
-            <td style="border:1px solid #333;padding:5px;text-align:center;">-${sum.totalPelanggaran}</td>
-            <td style="border:1px solid #333;padding:5px;text-align:center;">+${sum.totalPrestasi}</td>
-            <td style="border:1px solid #333;padding:5px;text-align:center;font-weight:bold;">${sum.finalScore}</td>
-            <td style="border:1px solid #333;padding:5px;">${escapeHtml(sum.statusLabel)}</td>
-          </tr>
-        `;
-      }).join('');
+        const rowData = [
+          String(i + 1),
+          s.nisn || '-',
+          s.name,
+          s.kelas,
+          bk && bk.name ? bk.name : '-',
+          `-${sum.totalPelanggaran}`,
+          `+${sum.totalPrestasi}`,
+          String(sum.finalScore),
+          sum.statusLabel
+        ];
 
-      const signatureSection = selectedKelas
-        ? `
-          <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;page-break-inside:avoid;">
-            <div>
-              <div>Mengetahui,<br/>Kepala Sekolah</div>
-              <div style="height:50px;"></div>
-              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
-              <div>NIP. ${escapeHtml(kepsekNip)}</div>
-            </div>
-            <div>
-              <div>Wates, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK Pengampu Kelas ${escapeHtml(selectedKelas)},</div>
-              <div style="height:50px;"></div>
-              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(classBk && classBk.name ? classBk.name : '-')}</div>
-              <div>NIP. ${escapeHtml(classBk && classBk.nip ? classBk.nip : '-')}</div>
-            </div>
-          </div>
-        `
-        : `
-          <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;page-break-inside:avoid;">
-            <div>
-              <div>Koordinator Guru BK 1,</div>
-              <div style="height:52px;"></div>
-              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[0]?.name || '-')}</div>
-              <div>NIP. ${escapeHtml(counselors[0]?.nip || '-')}</div>
-            </div>
-            <div>
-              <div>Mengetahui,<br/>Kepala Sekolah</div>
-              <div style="height:40px;"></div>
-              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
-              <div>NIP. ${escapeHtml(kepsekNip)}</div>
-            </div>
-            <div>
-              <div>Koordinator Guru BK 2,</div>
-              <div style="height:52px;"></div>
-              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[1]?.name || '-')}</div>
-              <div>NIP. ${escapeHtml(counselors[1]?.nip || '-')}</div>
-            </div>
-          </div>
-        `;
+        const estHeight = 8;
+        if (y + estHeight > pageHeight - 48) {
+          doc.addPage();
+          y = 14;
+          y += drawTableRow(doc, buildHeaderCols(), y, 7.5, true, [241, 245, 249]);
+        }
 
-      const htmlContent = `
-        ${buildKopSuratHtml()}
-        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:4px;">REKAPITULASI POIN PELANGGARAN & PRESTASI SISWA ${selectedKelas ? `KELAS ${escapeHtml(selectedKelas)}` : 'SEMUA KELAS'}</h3>
-        <p style="text-align:center;font-size:11px;margin-bottom:12px;">Tahun Pelajaran ${escapeHtml(db.settings.tahunPelajaran)} &bull; Semester ${escapeHtml(db.settings.semester)}</p>
-        <table style="width:100%;border-collapse:collapse;font-size:10px;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th style="border:1px solid #333;padding:5px;">No</th>
-              <th style="border:1px solid #333;padding:5px;">NISN</th>
-              <th style="border:1px solid #333;padding:5px;">Nama Siswa</th>
-              <th style="border:1px solid #333;padding:5px;">Kelas</th>
-              <th style="border:1px solid #333;padding:5px;">Guru BK</th>
-              <th style="border:1px solid #333;padding:5px;">Pelanggaran</th>
-              <th style="border:1px solid #333;padding:5px;">Prestasi</th>
-              <th style="border:1px solid #333;padding:5px;">Skor Akhir</th>
-              <th style="border:1px solid #333;padding:5px;">Keterangan</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-        ${signatureSection}
-      `;
+        let x = marginX;
+        const rowCols = rowData.map((val, idx) => {
+          const c = {
+            x,
+            width: widths[idx],
+            text: val,
+            align: idx === 0 || idx === 3 || (idx >= 5 && idx <= 7) ? 'center' : 'left',
+            bold: idx === 2 || idx === 7
+          };
+          x += widths[idx];
+          return c;
+        });
+        y += drawTableRow(doc, rowCols, y, 7.5, false, null);
+      });
+
+      renderSignatureBlock(doc, marginX, pageWidth, pageHeight, y + 8, Boolean(selectedKelas), selectedKelas, classBk, counselors, kepsekName, kepsekNip);
 
       const fileLabel = selectedKelas ? `Kelas_${selectedKelas.replace(/\s+/g, '_')}` : 'Semua_Kelas';
-      generatePdfFromHtml(htmlContent, `Laporan_SIPRESTI_${fileLabel}.pdf`);
+      const fileName = `Laporan_SIPRESTI_${fileLabel}.pdf`;
+      doc.save(fileName);
+      showToast(`File ${fileName} berhasil diunduh.`, 'success');
     }
 
-    function downloadStudentCardPdf(studentId) {
+    async function downloadStudentCardPdf(studentId) {
+      const jsPDF = getJsPdfConstructor();
+      if (!jsPDF) {
+        showToast('Pustaka jsPDF tidak tersedia. Memuat dialog cetak standar...', 'warning');
+        window.print();
+        return;
+      }
+
       const st = db.students.find(s => s.id === studentId);
       if (!st) return;
       const sum = getStudentScoreSummary(studentId);
@@ -1917,72 +2237,119 @@
       const kepsekName = (db.settings.kepalaSekolah || '').trim() || '........................................';
       const kepsekNip = (db.settings.nipKepsek || '').trim() || '-';
 
-      const htmlContent = `
-        ${buildKopSuratHtml()}
-        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:10px;">KARTU POIN KEDISIPLINAN & PRESTASI PESERTA DIDIK</h3>
-        <table style="width:100%;font-size:11px;margin-bottom:10px;border-collapse:collapse;">
-          <tr>
-            <td style="width:18%;padding:2px 0;">Nama Siswa</td>
-            <td style="width:37%;padding:2px 0;">: <strong>${escapeHtml(st.name)}</strong></td>
-            <td style="width:18%;padding:2px 0;">Tahun Pelajaran</td>
-            <td style="width:27%;padding:2px 0;">: ${escapeHtml(db.settings.tahunPelajaran)} (${escapeHtml(db.settings.semester)})</td>
-          </tr>
-          <tr>
-            <td style="padding:2px 0;">NIS / NISN</td>
-            <td style="padding:2px 0;">: ${escapeHtml(st.nisn || '-')}</td>
-            <td style="padding:2px 0;">Skor Awal / Akhir</td>
-            <td style="padding:2px 0;">: ${sum.initial} / <strong>${sum.finalScore} Poin</strong></td>
-          </tr>
-          <tr>
-            <td style="padding:2px 0;">Kelas</td>
-            <td style="padding:2px 0;">: <strong>${escapeHtml(st.kelas)}</strong></td>
-            <td style="padding:2px 0;">Status Pembinaan</td>
-            <td style="padding:2px 0;">: <strong>${escapeHtml(sum.statusLabel)}</strong></td>
-          </tr>
-        </table>
-        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:8px;">
-          <thead>
-            <tr style="background:#f1f5f9;">
-              <th style="border:1px solid #333;padding:5px;width:4%;">No</th>
-              <th style="border:1px solid #333;padding:5px;width:12%;">Tanggal</th>
-              <th style="border:1px solid #333;padding:5px;width:13%;">Jenis</th>
-              <th style="border:1px solid #333;padding:5px;">Uraian & Keterangan</th>
-              <th style="border:1px solid #333;padding:5px;width:17%;">Guru Pencatat</th>
-              <th style="border:1px solid #333;padding:5px;width:18%;">Tindak Lanjut BK</th>
-              <th style="border:1px solid #333;padding:5px;width:8%;">Poin</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${sum.records.length ? sum.records.map((r, idx) => `
-              <tr>
-                <td style="border:1px solid #333;padding:5px;text-align:center;">${idx + 1}</td>
-                <td style="border:1px solid #333;padding:5px;text-align:center;">${escapeHtml(r.date)}</td>
-                <td style="border:1px solid #333;padding:5px;text-align:center;">${r.type}</td>
-                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.categoryName)}${r.note ? ' - ' + escapeHtml(r.note) : ''}</td>
-                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.createdBy || '-')}</td>
-                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.bkFollowUp || '-')}</td>
-                <td style="border:1px solid #333;padding:5px;text-align:center;font-weight:bold;">${r.type === 'PELANGGARAN' ? '-' : '+'}${r.points}</td>
-              </tr>
-            `).join('') : `<tr><td colspan="7" style="border:1px solid #333;padding:8px;text-align:center;">Belum ada riwayat catatan poin.</td></tr>`}
-          </tbody>
-        </table>
-        <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:11px;page-break-inside:avoid;">
-          <div>
-            <div>Mengetahui,<br/>Kepala Sekolah</div>
-            <div style="height:50px;"></div>
-            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
-            <div>NIP. ${escapeHtml(kepsekNip)}</div>
-          </div>
-          <div>
-            <div>Wates, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK Pengampu Kelas ${escapeHtml(st.kelas)},</div>
-            <div style="height:50px;"></div>
-            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(bk && bk.name ? bk.name : '-')}</div>
-            <div>NIP. ${escapeHtml(bk && bk.nip ? bk.nip : '-')}</div>
-          </div>
-        </div>
-      `;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 12;
 
-      generatePdfFromHtml(htmlContent, `Kartu_Poin_${st.name.replace(/\s+/g, '_')}_${st.kelas.replace(/\s+/g, '')}.pdf`);
+      let y = await appendKopSuratToPdf(doc, marginX, pageWidth, 12);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      doc.setTextColor(0, 0, 0);
+      doc.text('KARTU POIN KEDISIPLINAN & PRESTASI PESERTA DIDIK', pageWidth / 2, y, { align: 'center' });
+      y += 6.5;
+
+      doc.setFontSize(8.5);
+      const colLeftX = marginX;
+      const colRightX = pageWidth / 2 + 4;
+
+      doc.setFont('helvetica', 'normal');
+      doc.text('Nama Siswa', colLeftX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`: ${st.name}`, colLeftX + 24, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Tahun Pelajaran', colRightX, y);
+      doc.text(`: ${db.settings.tahunPelajaran} (${db.settings.semester})`, colRightX + 30, y);
+      y += 4.5;
+
+      doc.text('NIS / NISN', colLeftX, y);
+      doc.text(`: ${st.nisn || '-'}`, colLeftX + 24, y);
+      doc.text('Skor Awal / Akhir', colRightX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`: ${sum.initial} / ${sum.finalScore} Poin`, colRightX + 30, y);
+      y += 4.5;
+
+      doc.setFont('helvetica', 'normal');
+      doc.text('Kelas', colLeftX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`: ${st.kelas}`, colLeftX + 24, y);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Status Pembinaan', colRightX, y);
+      doc.setFont('helvetica', 'bold');
+      doc.text(`: ${sum.statusLabel}`, colRightX + 30, y);
+      y += 6.5;
+
+      const usableW = pageWidth - marginX * 2;
+      const widths = [
+        usableW * 0.05,
+        usableW * 0.13,
+        usableW * 0.14,
+        usableW * 0.30,
+        usableW * 0.15,
+        usableW * 0.15,
+        usableW * 0.08
+      ];
+
+      const buildCardHeader = () => {
+        const headers = ['No', 'Tanggal', 'Jenis', 'Uraian & Keterangan', 'Guru Pencatat', 'Tindak Lanjut BK', 'Poin'];
+        let x = marginX;
+        return headers.map((h, idx) => {
+          const c = { x, width: widths[idx], text: h, align: idx === 0 || idx === 1 || idx === 2 || idx === 6 ? 'center' : 'left' };
+          x += widths[idx];
+          return c;
+        });
+      };
+
+      y += drawTableRow(doc, buildCardHeader(), y, 7.5, true, [241, 245, 249]);
+
+      if (sum.records.length) {
+        sum.records.forEach((r, idx) => {
+          if (y + 8 > pageHeight - 48) {
+            doc.addPage();
+            y = 14;
+            y += drawTableRow(doc, buildCardHeader(), y, 7.5, true, [241, 245, 249]);
+          }
+          const uraian = `${r.categoryName}${r.note ? ' - ' + r.note : ''}`;
+          const vals = [
+            String(idx + 1),
+            r.date || '-',
+            r.type,
+            uraian,
+            r.createdBy || '-',
+            r.bkFollowUp || '-',
+            `${r.type === 'PELANGGARAN' ? '-' : '+'}${r.points}`
+          ];
+          let x = marginX;
+          const cols = vals.map((v, cIdx) => {
+            const c = {
+              x,
+              width: widths[cIdx],
+              text: v,
+              align: cIdx === 0 || cIdx === 1 || cIdx === 2 || cIdx === 6 ? 'center' : 'left',
+              bold: cIdx === 6
+            };
+            x += widths[cIdx];
+            return c;
+          });
+          y += drawTableRow(doc, cols, y, 7.5, false, null);
+        });
+      } else {
+        y += drawTableRow(doc, [{
+          x: marginX,
+          width: usableW,
+          text: 'Belum ada riwayat catatan poin.',
+          align: 'center'
+        }], y, 8, false, null);
+      }
+
+      renderSignatureBlock(doc, marginX, pageWidth, pageHeight, y + 8, true, st.kelas, bk, [], kepsekName, kepsekNip);
+
+      const safeName = st.name.replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const safeKelas = st.kelas.replace(/\s+/g, '');
+      const fileName = `Kartu_Poin_${safeName}_${safeKelas}.pdf`;
+      doc.save(fileName);
+      showToast(`File ${fileName} berhasil diunduh.`, 'success');
     }
 
     // =========================================================================
