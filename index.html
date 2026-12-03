@@ -12,15 +12,17 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <!-- Chart.js untuk Grafik Interaktif -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- SheetJS (XLSX) untuk Import & Export Excel -->
+  <!-- SheetJS (XLSX) untuk Import Data Siswa Excel -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
+  <!-- html2pdf.js untuk Unduh Laporan Langsung ke PDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     body {
       font-family: 'Inter', sans-serif;
       background-color: #f1f5f9;
     }
 
+    /* Custom Scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -36,6 +38,7 @@
       background: #94a3b8;
     }
 
+    /* Styling khusus saat mode Cetak / Print PDF */
     @media print {
       body * {
         visibility: hidden;
@@ -79,7 +82,6 @@
         <p class="text-xs text-blue-100 mt-1 font-medium">Sistem Informasi Poin Pelanggaran & Prestasi Siswa</p>
         <p id="login-school-name" class="text-sm font-bold tracking-wide mt-1 bg-white/15 inline-block px-3 py-0.5 rounded-full">SMP NEGERI 3 WATES</p>
 
-        <!-- Hanya Panduan Penggunaan di Header Login (Tombol Supabase & Atur Cloud khusus Admin) -->
         <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onclick="openUserGuideModal()"
             class="text-[11px] font-semibold bg-emerald-950/35 hover:bg-emerald-950/50 text-emerald-100 border border-white/20 px-3 py-1 rounded-full transition"
@@ -124,7 +126,6 @@
           </button>
         </div>
 
-        <!-- Login Cepat Disembunyikan dari Depan -->
         <div id="quick-login-section" class="hidden" aria-hidden="true"></div>
       </form>
     </div>
@@ -198,6 +199,13 @@
             </ul>
           </div>
         </div>
+
+        <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+          <i class="fa-solid fa-shield-halved mt-0.5 text-amber-600"></i>
+          <span>
+            Jika menggunakan perangkat bersama, biasakan menekan tombol <strong>Keluar Aplikasi</strong> setelah selesai dan lakukan <em>backup</em> laporan Excel/PDF secara berkala.
+          </span>
+        </div>
       </div>
 
       <div class="mt-6 pt-3.5 border-t border-slate-200 flex justify-end">
@@ -210,7 +218,6 @@
 
   <!-- ==================== APLIKASI UTAMA ==================== -->
   <div id="app-wrapper" class="hidden min-h-screen flex flex-col lg:flex-row">
-
     <!-- Mobile Sidebar Backdrop -->
     <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-900/50 z-30 hidden lg:hidden backdrop-blur-xs"></div>
 
@@ -292,10 +299,12 @@
             <i class="fa-regular fa-calendar-check"></i>
             <span id="current-date-display">Tahun Pelajaran 2026/2027</span>
           </div>
+
           <button onclick="navigateTo('catat-pelanggaran')" id="quick-btn-pelanggaran"
             class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
             <i class="fa-solid fa-triangle-exclamation"></i> <span class="hidden sm:inline">+ Pelanggaran</span>
           </button>
+
           <button onclick="navigateTo('catat-prestasi')" id="quick-btn-prestasi"
             class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition">
             <i class="fa-solid fa-trophy"></i> <span class="hidden sm:inline">+ Prestasi</span>
@@ -469,23 +478,6 @@
     // =========================================================================
     // 2. DATA SEED AWAL & PENYIMPANAN DATABASE LOKAL
     // =========================================================================
-    function createDefaultBkCounselors(legacyName = 'Kemiyati, S.Pd.', legacyNip = '-') {
-      return [
-        {
-          id: 'bk1',
-          name: legacyName || 'Kemiyati, S.Pd.',
-          nip: legacyNip || '-',
-          assignedClasses: ['VII A', 'VII B', 'VII C', 'VII D', 'VIII A', 'VIII B']
-        },
-        {
-          id: 'bk2',
-          name: 'Guru BK 2',
-          nip: '-',
-          assignedClasses: ['VIII C', 'VIII D', 'IX A', 'IX B', 'IX C', 'IX D']
-        }
-      ];
-    }
-
     function createInitialDB() {
       return {
         users: [
@@ -570,9 +562,10 @@
               assignedClasses: ['VIII C', 'VIII D', 'IX A', 'IX B', 'IX C', 'IX D']
             }
           ],
-          kepalaSekolah: 'Kepala SMP Negeri 3 Wates',
+          kepalaSekolah: '',
           nipKepsek: '19700101 199802 1 001',
-          schoolLogo: ''
+          schoolLogo: '',
+          kopImage: ''
         }
       };
     }
@@ -580,6 +573,9 @@
     function normalizeSettings(rawSettings = {}) {
       const fallback = createInitialDB().settings;
       const merged = { ...fallback, ...rawSettings };
+      if (merged.kepalaSekolah === 'Kepala SMP Negeri 3 Wates') {
+        merged.kepalaSekolah = '';
+      }
       if (!Array.isArray(merged.bkCounselors) || merged.bkCounselors.length < 2) {
         merged.bkCounselors = [
           {
@@ -713,6 +709,7 @@
         updateCloudBadge('local');
         return false;
       }
+
       updateCloudBadge('syncing');
       try {
         const res = await fetch(`${cfg.url}/rest/v1/${SUPABASE_TABLE}?id=eq.${encodeURIComponent(SUPABASE_DOC_ID)}&select=id,payload`, {
@@ -722,6 +719,7 @@
           }
         });
         if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+
         const rows = await res.json();
         if (Array.isArray(rows) && rows.length > 0 && rows[0].payload) {
           const fallback = createInitialDB();
@@ -740,6 +738,7 @@
         } else {
           await pushStateToSupabase(true);
         }
+
         lastCloudError = '';
         updateCloudBadge('synced');
         if (!silent) showToast('Data berhasil disinkronkan dengan Supabase.', 'success');
@@ -755,6 +754,7 @@
     async function pushStateToSupabase(silent = true) {
       const cfg = getSupabaseConfig();
       if (!cfg.isConfigured) return false;
+
       updateCloudBadge('syncing');
       try {
         const res = await fetch(`${cfg.url}/rest/v1/${SUPABASE_TABLE}`, {
@@ -768,6 +768,7 @@
           body: JSON.stringify([{ id: SUPABASE_DOC_ID, payload: db, updated_at: new Date().toISOString() }])
         });
         if (!res.ok) throw new Error((await res.text()) || `HTTP ${res.status}`);
+
         lastCloudError = '';
         updateCloudBadge('synced');
         if (!silent) showToast('Data lokal berhasil dikirim ke Supabase.', 'success');
@@ -825,6 +826,7 @@
         showToast('Isi Project URL (https://...) dan Anon Key Supabase terlebih dahulu.', 'error');
         return;
       }
+
       const ok = await pullStateFromSupabase(false);
       if (ok) {
         closeCloudConfigModal();
@@ -844,6 +846,7 @@
       const anonKey = document.getElementById('cfg-sb-key').value.trim();
       localStorage.setItem(SB_CONFIG_STORAGE_KEY, JSON.stringify({ url, anonKey }));
       closeCloudConfigModal();
+
       if (getSupabaseConfig().isConfigured) {
         await pullStateFromSupabase(false);
         renderCurrentPage();
@@ -877,6 +880,7 @@
       const loginSchoolEl = document.getElementById('login-school-name');
       const sidebarSchoolEl = document.getElementById('sidebar-school-name');
       const dateDisplayEl = document.getElementById('current-date-display');
+
       if (loginSchoolEl) loginSchoolEl.textContent = schoolName;
       if (sidebarSchoolEl) sidebarSchoolEl.textContent = schoolName;
       if (dateDisplayEl) dateDisplayEl.textContent = `TP ${db.settings.tahunPelajaran || '2026/2027'} (${db.settings.semester || 'Ganjil'})`;
@@ -913,6 +917,7 @@
         warning: 'fa-triangle-exclamation',
         info: 'fa-circle-info'
       };
+
       const el = document.createElement('div');
       el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition`;
       el.innerHTML = `<i class="fa-solid ${icons[type] || icons.info}"></i><span>${escapeHtml(message)}</span>`;
@@ -938,11 +943,13 @@
         .filter(r => r.type === 'PRESTASI')
         .reduce((acc, r) => acc + (Number(r.points) || 0), 0);
       const finalScore = initial - totalPelanggaran + totalPrestasi;
+
       const attentionThreshold = Number(db.settings.bkThreshold) || 75;
       const priorityThreshold = Number(db.settings.bkPriorityThreshold) || 60;
 
       let statusLabel = 'Baik';
       let statusBadge = 'bg-emerald-100 text-emerald-700';
+
       if (finalScore < priorityThreshold) {
         statusLabel = 'Prioritas Pembinaan BK';
         statusBadge = 'bg-rose-100 text-rose-700';
@@ -1057,7 +1064,7 @@
       'catat-prestasi': ['Catat Prestasi Siswa', 'Input penghargaan prestasi dan penambahan poin'],
       'rekap-siswa': ['Rekapitulasi Poin Siswa', 'Pantau skor akhir, guru BK pengampu, dan kartu poin siswa'],
       'monitoring-bk': ['Monitoring & Tindak Lanjut BK', 'Pemantauan peserta didik berdasarkan kelas ampu Koordinator/Guru BK'],
-      'laporan': ['Laporan & Cetak Resmi', 'Ekspor Excel atau cetak dokumen laporan ber-kop sekolah'],
+      'laporan': ['Laporan & Unduh PDF Resmi', 'Unduh dokumen laporan resmi dalam format PDF ber-kop sekolah'],
       'master-siswa': ['Data Master Siswa', 'Kelola daftar peserta didik atau impor dari Excel'],
       'pengaturan': ['Kategori & Pengaturan Sistem', 'Atur jenis pelanggaran/prestasi, bobot poin, pembagian kelas BK, dan identitas sekolah'],
       'akun-log': ['Manajemen Akun & Log Aktivitas', 'Kelola akun pengguna dan audit riwayat perubahan']
@@ -1104,7 +1111,6 @@
       const threshold = Number(db.settings.bkThreshold) || 75;
       const needBkCount = db.students.filter(s => getStudentScoreSummary(s.id).finalScore < threshold).length;
       const counselors = normalizeSettings(db.settings).bkCounselors;
-
       const recentRecords = [...db.records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 
       container.innerHTML = `
@@ -1271,10 +1277,37 @@
     // =========================================================================
     // 7. HALAMAN: FORM CATAT PELANGGARAN & PRESTASI
     // =========================================================================
+    function getTeacherDropdownOptions() {
+      const nameSet = new Set();
+
+      (db.users || []).forEach(u => {
+        if (u && u.name && u.name.trim()) {
+          nameSet.add(u.name.trim());
+        }
+      });
+
+      (db.logs || []).forEach(l => {
+        if (l && l.user && l.user.trim() && l.user.trim().toLowerCase() !== 'system') {
+          // Format log biasanya "Nama User (ROLE)"
+          const cleanName = l.user.replace(/\s*\([^)]*\)\s*$/, '').trim();
+          if (cleanName) nameSet.add(cleanName);
+        }
+      });
+
+      if (currentUser && currentUser.name && currentUser.name.trim()) {
+        nameSet.add(currentUser.name.trim());
+      }
+
+      return Array.from(nameSet).sort((a, b) => a.localeCompare(b, 'id'));
+    }
+
     function renderRecordFormPage(container, type) {
       const isViol = type === 'PELANGGARAN';
       const categories = isViol ? db.violationCategories : db.achievementCategories;
       const today = new Date().toISOString().split('T')[0];
+      const teacherOptions = getTeacherDropdownOptions();
+      const defaultTeacher = (currentUser && currentUser.name) ? currentUser.name.trim() : '';
+      const hasDefaultInList = teacherOptions.includes(defaultTeacher);
 
       container.innerHTML = `
         <div class="max-w-2xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
@@ -1333,6 +1366,19 @@
             </div>
 
             <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Guru Pemberi Catatan <span class="text-rose-500">*</span></label>
+              <select id="rf-teacher" required class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                <option value="">-- Pilih Nama Guru (dari Akun & Log) --</option>
+                ${teacherOptions.map(tName => `
+                  <option value="${escapeHtml(tName)}" ${hasDefaultInList && tName === defaultTeacher ? 'selected' : ''}>${escapeHtml(tName)}</option>
+                `).join('')}
+                <option value="__CUSTOM__" ${!hasDefaultInList && defaultTeacher ? 'selected' : ''}>+ Input Nama Guru Lain...</option>
+              </select>
+              <input type="text" id="rf-teacher-custom" value="${!hasDefaultInList ? escapeHtml(defaultTeacher) : ''}" placeholder="Ketik nama lengkap & gelar guru..."
+                class="${!hasDefaultInList && defaultTeacher ? '' : 'hidden'} mt-2 w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none" />
+            </div>
+
+            <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Keterangan / Kronologi Singkat</label>
               <textarea id="rf-note" rows="3" placeholder="Tuliskan keterangan kejadian atau detail prestasi..." class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 outline-none"></textarea>
             </div>
@@ -1366,6 +1412,19 @@
         document.getElementById('rf-points').value = opt ? (opt.getAttribute('data-points') || '') : '';
       });
 
+      const teacherSelect = document.getElementById('rf-teacher');
+      const teacherCustomInput = document.getElementById('rf-teacher-custom');
+      teacherSelect.addEventListener('change', function () {
+        if (this.value === '__CUSTOM__') {
+          teacherCustomInput.classList.remove('hidden');
+          teacherCustomInput.required = true;
+          teacherCustomInput.focus();
+        } else {
+          teacherCustomInput.classList.add('hidden');
+          teacherCustomInput.required = false;
+        }
+      });
+
       document.getElementById('record-entry-form').addEventListener('submit', function (e) {
         e.preventDefault();
         if (isSubmitting) return;
@@ -1375,10 +1434,13 @@
         const categoryId = document.getElementById('rf-category').value;
         const cat = categories.find(c => c.id === categoryId);
         const st = db.students.find(s => s.id === studentId);
+        const selectedTeacher = teacherSelect.value === '__CUSTOM__'
+          ? teacherCustomInput.value.trim()
+          : teacherSelect.value.trim();
 
-        if (!st || !cat) {
+        if (!st || !cat || !selectedTeacher) {
           isSubmitting = false;
-          showToast('Lengkapi pilihan siswa dan kategori.', 'error');
+          showToast('Lengkapi pilihan siswa, kategori, dan nama guru pemberi catatan.', 'error');
           return;
         }
 
@@ -1392,12 +1454,12 @@
           points: Number(cat.points) || 0,
           date: document.getElementById('rf-date').value,
           note: document.getElementById('rf-note').value.trim(),
-          createdBy: currentUser ? currentUser.name : 'Petugas',
+          createdBy: selectedTeacher,
           bkFollowUp: ''
         };
 
         db.records.unshift(newRecord);
-        addLog(`Input ${type} (${cat.name}) untuk ${st.name} (${st.kelas})`);
+        addLog(`Input ${type} (${cat.name}) untuk ${st.name} (${st.kelas}) oleh ${newRecord.createdBy}`);
         saveDB();
         isSubmitting = false;
         showToast(`Catatan ${type.toLowerCase()} berhasil disimpan!`, 'success');
@@ -1505,8 +1567,8 @@
             <p class="text-xs text-slate-500">Kelas ${escapeHtml(st.kelas)} &bull; NISN: ${escapeHtml(st.nisn || '-')} &bull; Guru BK: <strong>${escapeHtml(bk && bk.name ? bk.name : '-')}</strong></p>
           </div>
           <div class="flex items-center gap-2">
-            <button onclick="printStudentCard('${st.id}')" class="px-3 py-1.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-1.5">
-              <i class="fa-solid fa-print"></i> Cetak Kartu Poin
+            <button onclick="downloadStudentCardPdf('${st.id}')" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5">
+              <i class="fa-solid fa-file-pdf"></i> Unduh PDF Kartu Poin
             </button>
             <button onclick="document.getElementById('student-detail-modal').classList.add('hidden')" class="p-1.5 text-slate-400 hover:text-slate-600">
               <i class="fa-solid fa-xmark text-xl"></i>
@@ -1529,6 +1591,7 @@
                 <th class="px-3 py-2">Tanggal</th>
                 <th class="px-3 py-2">Jenis</th>
                 <th class="px-3 py-2">Kategori & Keterangan</th>
+                <th class="px-3 py-2">Guru Pencatat</th>
                 <th class="px-3 py-2">Tindak Lanjut BK</th>
                 <th class="px-3 py-2 text-right">Poin</th>
                 ${isAdminUser() ? '<th class="px-3 py-2 text-right">Hapus</th>' : ''}
@@ -1540,11 +1603,12 @@
                   <td class="px-3 py-2 whitespace-nowrap">${escapeHtml(r.date)}</td>
                   <td class="px-3 py-2 font-bold ${r.type === 'PELANGGARAN' ? 'text-rose-600' : 'text-emerald-600'}">${r.type}</td>
                   <td class="px-3 py-2"><strong>${escapeHtml(r.categoryName)}</strong><div class="text-slate-500">${escapeHtml(r.note || '')}</div></td>
+                  <td class="px-3 py-2 text-slate-700 font-medium">${escapeHtml(r.createdBy || '-')}</td>
                   <td class="px-3 py-2 text-slate-600">${escapeHtml(r.bkFollowUp || '-')}</td>
                   <td class="px-3 py-2 text-right font-bold">${r.type === 'PELANGGARAN' ? '-' : '+'}${r.points}</td>
                   ${isAdminUser() ? `<td class="px-3 py-2 text-right"><button onclick="deleteRecordItem('${r.id}', '${st.id}')" class="text-rose-600 hover:underline">Hapus</button></td>` : ''}
                 </tr>
-              `).join('') : `<tr><td colspan="6" class="px-3 py-4 text-center text-slate-400">Belum ada riwayat catatan.</td></tr>`}
+              `).join('') : `<tr><td colspan="7" class="px-3 py-4 text-center text-slate-400">Belum ada riwayat catatan.</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -1565,196 +1629,202 @@
     }
 
     // =========================================================================
-    // 9. HALAMAN: MONITORING GURU BK (FILTER BERDASARKAN KOORDINATOR BK 1 / BK 2)
-    // =========================================================================
-    function renderMonitoringBKPage(container) {
-      const attentionThreshold = Number(db.settings.bkThreshold) || 75;
-      const priorityThreshold = Number(db.settings.bkPriorityThreshold) || 60;
-      const counselors = normalizeSettings(db.settings).bkCounselors;
-
-      container.innerHTML = `
-        <div class="bg-amber-50 border border-amber-200 p-4 rounded-2xl text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <i class="fa-solid fa-user-shield text-xl text-amber-600"></i>
-            <div>
-              <p class="font-bold">Panel Pemantauan Bimbingan & Konseling (Perhatian &lt; ${attentionThreshold} | Prioritas &lt; ${priorityThreshold})</p>
-              <p class="mt-0.5">Saring daftar siswa berdasarkan Koordinator/Guru BK yang mengampu masing-masing kelas.</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <label class="font-semibold text-amber-950">Filter Guru BK:</label>
-            <select id="bk-monitor-counselor-filter" class="px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-xs font-semibold text-slate-800">
-              <option value="all">Semua Kelas (BK 1 & BK 2)</option>
-              ${counselors.map((bk, i) => `
-                <option value="${i}">BK ${i + 1}: ${escapeHtml(bk.name || `Koordinator ${i + 1}`)} (${bk.assignedClasses.length} kelas)</option>
-              `).join('')}
-            </select>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800 flex items-center justify-between">
-            <span>Daftar Prioritas Pembinaan Siswa</span>
-            <span id="bk-assigned-classes-badge" class="text-[11px] font-medium text-slate-500"></span>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
-                <tr>
-                  <th class="px-4 py-3">Nama Siswa</th>
-                  <th class="px-4 py-3">Kelas</th>
-                  <th class="px-4 py-3">Koordinator BK</th>
-                  <th class="px-4 py-3 text-center">Skor Akhir</th>
-                  <th class="px-4 py-3">Status</th>
-                  <th class="px-4 py-3 text-right">Detail</th>
-                </tr>
-              </thead>
-              <tbody id="bk-priority-tbody" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div class="p-4 border-b border-slate-200 font-bold text-sm text-slate-800">Catat Tindak Lanjut Konseling pada Riwayat Pelanggaran</div>
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs">
-              <thead class="bg-slate-50 border-b border-slate-200 uppercase text-slate-600">
-                <tr>
-                  <th class="px-4 py-3">Tanggal</th>
-                  <th class="px-4 py-3">Siswa</th>
-                  <th class="px-4 py-3">Guru BK</th>
-                  <th class="px-4 py-3">Pelanggaran</th>
-                  <th class="px-4 py-3">Catatan Tindak Lanjut BK</th>
-                  <th class="px-4 py-3 text-right">Simpan</th>
-                </tr>
-              </thead>
-              <tbody id="bk-records-tbody" class="divide-y divide-slate-100"></tbody>
-            </table>
-          </div>
-        </div>
-      `;
-
-      function refreshBkTables() {
-        const val = document.getElementById('bk-monitor-counselor-filter').value;
-        const selectedBk = val !== 'all' ? counselors[Number(val)] : null;
-        const badgeEl = document.getElementById('bk-assigned-classes-badge');
-
-        if (selectedBk) {
-          badgeEl.textContent = `Kelas Ampuan: ${selectedBk.assignedClasses.join(', ') || '-'}`;
-        } else {
-          badgeEl.textContent = 'Menampilkan seluruh kelas';
-        }
-
-        const classAllowed = (kelas) => !selectedBk || (Array.isArray(selectedBk.assignedClasses) && selectedBk.assignedClasses.includes(kelas));
-
-        const priorityStudents = db.students
-          .filter(s => classAllowed(s.kelas))
-          .map(s => ({ ...s, summary: getStudentScoreSummary(s.id) }))
-          .filter(s => s.summary.finalScore < attentionThreshold || s.summary.totalPelanggaran > 0)
-          .sort((a, b) => a.summary.finalScore - b.summary.finalScore);
-
-        document.getElementById('bk-priority-tbody').innerHTML = priorityStudents.length ? priorityStudents.map(s => {
-          const bk = getBkCounselorByClass(s.kelas);
-          return `
-            <tr>
-              <td class="px-4 py-3 font-semibold">${escapeHtml(s.name)}</td>
-              <td class="px-4 py-3">${escapeHtml(s.kelas)}</td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
-              <td class="px-4 py-3 text-center font-extrabold text-rose-600">${s.summary.finalScore}</td>
-              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.summary.statusBadge}">${s.summary.statusLabel}</span></td>
-              <td class="px-4 py-3 text-right"><button onclick="openStudentDetailModal('${s.id}')" class="text-blue-700 font-semibold hover:underline">Buka Kartu</button></td>
-            </tr>
-          `;
-        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Tidak ada siswa yang memerlukan pembinaan khusus pada filter ini.</td></tr>`;
-
-        const violRecords = db.records.filter(r => {
-          if (r.type !== 'PELANGGARAN') return false;
-          const st = db.students.find(s => s.id === r.studentId);
-          return st ? classAllowed(st.kelas) : val === 'all';
-        });
-
-        document.getElementById('bk-records-tbody').innerHTML = violRecords.length ? violRecords.map(r => {
-          const st = db.students.find(s => s.id === r.studentId) || { name: 'Siswa', kelas: '-' };
-          const bk = getBkCounselorByClass(st.kelas);
-          return `
-            <tr>
-              <td class="px-4 py-3 whitespace-nowrap">${escapeHtml(r.date)}</td>
-              <td class="px-4 py-3 font-semibold">${escapeHtml(st.name)} (${escapeHtml(st.kelas)})</td>
-              <td class="px-4 py-3 text-slate-600">${escapeHtml(bk && bk.name ? bk.name : '-')}</td>
-              <td class="px-4 py-3">${escapeHtml(r.categoryName)}</td>
-              <td class="px-4 py-3">
-                <input type="text" id="bk-note-${r.id}" value="${escapeHtml(r.bkFollowUp || '')}" placeholder="Tulis hasil konseling / pembinaan..."
-                  class="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs" />
-              </td>
-              <td class="px-4 py-3 text-right">
-                <button onclick="saveBkFollowUp('${r.id}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold">Simpan</button>
-              </td>
-            </tr>
-          `;
-        }).join('') : `<tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Belum ada catatan pelanggaran pada filter ini.</td></tr>`;
-      }
-
-      document.getElementById('bk-monitor-counselor-filter').addEventListener('change', refreshBkTables);
-      refreshBkTables();
-    }
-
-    function saveBkFollowUp(recordId) {
-      const rec = db.records.find(r => r.id === recordId);
-      if (!rec) return;
-      rec.bkFollowUp = document.getElementById(`bk-note-${recordId}`).value.trim();
-      addLog(`Memperbarui tindak lanjut BK pada catatan ${recordId}`);
-      saveDB();
-      showToast('Tindak lanjut BK berhasil disimpan.', 'success');
-    }
-
-    // =========================================================================
-    // 10. HALAMAN: LAPORAN & CETAK RESMI
+    // 10. HALAMAN: LAPORAN & UNDUH PDF RESMI
     // =========================================================================
     function renderLaporanPage(container) {
       container.innerHTML = `
-        <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-          <h3 class="font-bold text-slate-800 text-base">Ekspor & Cetak Dokumen Resmi Sekolah</h3>
-          <p class="text-xs text-slate-500">Unduh rekapitulasi poin siswa ke format Microsoft Excel (.xlsx) atau cetak laporan resmi lengkap dengan kop surat sekolah dan tanda tangan Guru BK.</p>
-          <div class="flex flex-wrap gap-3 pt-2">
-            <button onclick="exportRekapExcel()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-2 shadow">
-              <i class="fa-solid fa-file-excel"></i> Unduh Rekap Excel (.xlsx)
-            </button>
-            <button onclick="printOfficialReport()" class="px-4 py-2.5 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold flex items-center gap-2 shadow">
-              <i class="fa-solid fa-print"></i> Cetak Laporan Resmi (PDF / Print)
-            </button>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- KARTU 1: LAPORAN REKAPITULASI PER KELAS / SEMUA KELAS (PDF) -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center gap-3 pb-3 border-b border-slate-200">
+                <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg">
+                  <i class="fa-solid fa-users-rectangle"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-800 text-base">Laporan Rekapitulasi Per Kelas (PDF)</h3>
+                  <p class="text-xs text-slate-500">Unduh laporan resmi dalam format PDF berdasarkan kelas yang dipilih.</p>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih Kelas Laporan</label>
+                <select id="lap-filter-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                  <option value="">Semua Kelas (Seluruh Siswa)</option>
+                  ${CLASSES.map(c => `<option value="${c}">Kelas ${c}</option>`).join('')}
+                </select>
+                <p id="lap-kelas-bk-info" class="text-[11px] text-slate-500 mt-1.5">Diketahui oleh Kepala Sekolah (${escapeHtml(db.settings.kepalaSekolah || 'Belum diisi')}) & Koordinator Guru BK</p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
+              <button onclick="downloadOfficialReportPdf()" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow">
+                <i class="fa-solid fa-file-pdf"></i> Unduh Laporan Resmi Per Kelas (PDF)
+              </button>
+            </div>
+          </div>
+
+          <!-- KARTU 2: LAPORAN / KARTU POIN PER MURID (PDF) -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-4 flex flex-col justify-between">
+            <div class="space-y-4">
+              <div class="flex items-center gap-3 pb-3 border-b border-slate-200">
+                <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg">
+                  <i class="fa-solid fa-id-card"></i>
+                </div>
+                <div>
+                  <h3 class="font-bold text-slate-800 text-base">Laporan & Kartu Poin Per Murid (PDF)</h3>
+                  <p class="text-xs text-slate-500">Unduh kartu poin dan riwayat lengkap per peserta didik dalam format PDF.</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Kelas</label>
+                  <select id="lap-murid-kelas" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                    <option value="">-- Pilih Kelas --</option>
+                    ${CLASSES.map(c => `<option value="${c}">${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Peserta Didik</label>
+                  <select id="lap-murid-id" class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm bg-white focus:ring-2 focus:ring-blue-600 outline-none">
+                    <option value="">-- Pilih Kelas Dahulu --</option>
+                  </select>
+                </div>
+              </div>
+              <p id="lap-murid-bk-info" class="text-[11px] text-slate-500">Diketahui oleh Kepala Sekolah (${escapeHtml(db.settings.kepalaSekolah || 'Belum diisi')}) & Guru BK Pengampu Kelas</p>
+            </div>
+
+            <div class="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
+              <button onclick="downloadSelectedStudentPdf()" class="w-full px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow">
+                <i class="fa-solid fa-file-pdf"></i> Unduh Kartu Poin Per Murid (PDF)
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('lap-filter-kelas').addEventListener('change', function () {
+        const kls = this.value;
+        const infoEl = document.getElementById('lap-kelas-bk-info');
+        const kepsekName = db.settings.kepalaSekolah || 'Belum diisi';
+        if (!kls) {
+          infoEl.textContent = `Diketahui oleh Kepala Sekolah (${kepsekName}) & Koordinator Guru BK`;
+          return;
+        }
+        const bk = getBkCounselorByClass(kls);
+        infoEl.textContent = `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu (${bk && bk.name ? bk.name : '-'})`;
+      });
+
+      document.getElementById('lap-murid-kelas').addEventListener('change', function () {
+        const kls = this.value;
+        const stSelect = document.getElementById('lap-murid-id');
+        const infoEl = document.getElementById('lap-murid-bk-info');
+        const kepsekName = db.settings.kepalaSekolah || 'Belum diisi';
+        const bk = getBkCounselorByClass(kls);
+        infoEl.textContent = kls
+          ? `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu (${bk && bk.name ? bk.name : '-'})`
+          : `Diketahui oleh Kepala Sekolah (${kepsekName}) & Guru BK Pengampu Kelas`;
+
+        const list = db.students.filter(s => s.kelas === kls).sort((a, b) => a.name.localeCompare(b.name));
+        stSelect.innerHTML = list.length
+          ? `<option value="">-- Pilih Murid (${list.length}) --</option>` + list.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')
+          : `<option value="">-- Tidak ada siswa di kelas ini --</option>`;
+      });
+    }
+
+    function downloadSelectedStudentPdf() {
+      const stId = document.getElementById('lap-murid-id')?.value;
+      if (!stId) {
+        showToast('Pilih kelas dan nama murid terlebih dahulu.', 'warning');
+        return;
+      }
+      downloadStudentCardPdf(stId);
+    }
+
+    function generatePdfFromHtml(htmlContent, filename) {
+      const wrapper = document.createElement('div');
+      wrapper.style.position = 'fixed';
+      wrapper.style.left = '-9999px';
+      wrapper.style.top = '0';
+      wrapper.style.width = '210mm';
+      wrapper.style.background = '#ffffff';
+      wrapper.style.color = '#000000';
+      wrapper.style.padding = '12mm 14mm';
+      wrapper.style.fontFamily = "'Inter', Arial, sans-serif";
+      wrapper.innerHTML = htmlContent;
+      document.body.appendChild(wrapper);
+
+      if (typeof html2pdf !== 'undefined') {
+        const opt = {
+          margin: [8, 8, 8, 8],
+          filename: filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+        html2pdf().set(opt).from(wrapper).save().then(() => {
+          document.body.removeChild(wrapper);
+          showToast(`File ${filename} berhasil diunduh.`, 'success');
+        }).catch(() => {
+          document.body.removeChild(wrapper);
+          const area = document.getElementById('print-area');
+          area.innerHTML = htmlContent;
+          area.classList.remove('hidden');
+          window.print();
+          area.classList.add('hidden');
+        });
+      } else {
+        document.body.removeChild(wrapper);
+        const area = document.getElementById('print-area');
+        area.innerHTML = htmlContent;
+        area.classList.remove('hidden');
+        window.print();
+        area.classList.add('hidden');
+      }
+    }
+
+    function buildKopSuratHtml() {
+      if (db.settings.kopImage) {
+        return `
+          <div style="margin-bottom:14px;text-align:center;">
+            <img src="${db.settings.kopImage}" alt="Kop Surat Sekolah" style="width:100%;max-height:145px;object-fit:contain;display:block;margin:0 auto;" />
+          </div>
+        `;
+      }
+      const logoHtml = db.settings.schoolLogo
+        ? `<img src="${db.settings.schoolLogo}" alt="Logo" style="width:62px;height:62px;object-fit:contain;" />`
+        : '';
+      return `
+        <div style="display:flex;align-items:center;justify-content:center;gap:14px;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;text-align:center;">
+          ${logoHtml}
+          <div>
+            <div style="font-size:12px;font-weight:bold;white-space:pre-line;">${escapeHtml(db.settings.kopInstansi)}</div>
+            <div style="font-size:18px;font-weight:800;">${escapeHtml(db.settings.kopSekolah)}</div>
+            <div style="font-size:11px;">${escapeHtml(db.settings.kopAlamat)}</div>
           </div>
         </div>
       `;
     }
 
-    function exportRekapExcel() {
-      const rows = db.students.map((s, idx) => {
-        const sum = getStudentScoreSummary(s.id);
-        const bk = getBkCounselorByClass(s.kelas);
-        return {
-          No: idx + 1,
-          NISN: s.nisn || '-',
-          'Nama Lengkap': s.name,
-          Kelas: s.kelas,
-          'Guru BK Pengampu': bk && bk.name ? bk.name : '-',
-          'Skor Awal': sum.initial,
-          'Poin Pelanggaran': sum.totalPelanggaran,
-          'Poin Prestasi': sum.totalPrestasi,
-          'Skor Akhir': sum.finalScore,
-          Status: sum.statusLabel
-        };
-      });
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Rekap_SIPRESTI');
-      XLSX.writeFile(wb, `Rekap_SIPRESTI_${db.settings.kopSekolah.replace(/\s+/g, '_')}.xlsx`);
-      showToast('File Excel berhasil diunduh.', 'success');
-    }
+    function downloadOfficialReportPdf() {
+      const klsEl = document.getElementById('lap-filter-kelas');
+      const selectedKelas = klsEl ? klsEl.value : '';
+      const targetStudents = selectedKelas
+        ? db.students.filter(s => s.kelas === selectedKelas)
+        : db.students;
 
-    function printOfficialReport() {
-      const area = document.getElementById('print-area');
+      if (!targetStudents.length) {
+        showToast('Tidak ada data siswa pada kelas yang dipilih.', 'warning');
+        return;
+      }
+
       const counselors = normalizeSettings(db.settings).bkCounselors;
-      const rows = db.students.map((s, i) => {
+      const classBk = selectedKelas ? getBkCounselorByClass(selectedKelas) : null;
+      const kepsekName = (db.settings.kepalaSekolah || '').trim() || '........................................';
+      const kepsekNip = (db.settings.nipKepsek || '').trim() || '-';
+
+      const rows = targetStudents.map((s, i) => {
         const sum = getStudentScoreSummary(s.id);
         const bk = getBkCounselorByClass(s.kelas);
         return `
@@ -1772,13 +1842,50 @@
         `;
       }).join('');
 
-      area.innerHTML = `
-        <div style="text-align:center;border-bottom:3px double #000;padding-bottom:10px;margin-bottom:16px;">
-          <div style="font-size:12px;font-weight:bold;white-space:pre-line;">${escapeHtml(db.settings.kopInstansi)}</div>
-          <div style="font-size:18px;font-weight:800;">${escapeHtml(db.settings.kopSekolah)}</div>
-          <div style="font-size:11px;">${escapeHtml(db.settings.kopAlamat)}</div>
-        </div>
-        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:12px;">REKAPITULASI POIN PELANGGARAN & PRESTASI SISWA (TP ${escapeHtml(db.settings.tahunPelajaran)})</h3>
+      const signatureSection = selectedKelas
+        ? `
+          <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;page-break-inside:avoid;">
+            <div>
+              <div>Mengetahui,<br/>Kepala Sekolah</div>
+              <div style="height:50px;"></div>
+              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
+              <div>NIP. ${escapeHtml(kepsekNip)}</div>
+            </div>
+            <div>
+              <div>Wates, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK Pengampu Kelas ${escapeHtml(selectedKelas)},</div>
+              <div style="height:50px;"></div>
+              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(classBk && classBk.name ? classBk.name : '-')}</div>
+              <div>NIP. ${escapeHtml(classBk && classBk.nip ? classBk.nip : '-')}</div>
+            </div>
+          </div>
+        `
+        : `
+          <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;page-break-inside:avoid;">
+            <div>
+              <div>Koordinator Guru BK 1,</div>
+              <div style="height:52px;"></div>
+              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[0]?.name || '-')}</div>
+              <div>NIP. ${escapeHtml(counselors[0]?.nip || '-')}</div>
+            </div>
+            <div>
+              <div>Mengetahui,<br/>Kepala Sekolah</div>
+              <div style="height:40px;"></div>
+              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
+              <div>NIP. ${escapeHtml(kepsekNip)}</div>
+            </div>
+            <div>
+              <div>Koordinator Guru BK 2,</div>
+              <div style="height:52px;"></div>
+              <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[1]?.name || '-')}</div>
+              <div>NIP. ${escapeHtml(counselors[1]?.nip || '-')}</div>
+            </div>
+          </div>
+        `;
+
+      const htmlContent = `
+        ${buildKopSuratHtml()}
+        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:4px;">REKAPITULASI POIN PELANGGARAN & PRESTASI SISWA ${selectedKelas ? `KELAS ${escapeHtml(selectedKelas)}` : 'SEMUA KELAS'}</h3>
+        <p style="text-align:center;font-size:11px;margin-bottom:12px;">Tahun Pelajaran ${escapeHtml(db.settings.tahunPelajaran)} &bull; Semester ${escapeHtml(db.settings.semester)}</p>
         <table style="width:100%;border-collapse:collapse;font-size:10px;">
           <thead>
             <tr style="background:#f1f5f9;">
@@ -1795,70 +1902,87 @@
           </thead>
           <tbody>${rows}</tbody>
         </table>
-        <div style="display:flex;justify-content:space-between;margin-top:28px;font-size:11px;">
-          <div>
-            <div>Koordinator Guru BK 1,</div>
-            <div style="height:52px;"></div>
-            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[0]?.name || '-')}</div>
-            <div>NIP. ${escapeHtml(counselors[0]?.nip || '-')}</div>
-          </div>
-          <div>
-            <div>Koordinator Guru BK 2,</div>
-            <div style="height:52px;"></div>
-            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(counselors[1]?.name || '-')}</div>
-            <div>NIP. ${escapeHtml(counselors[1]?.nip || '-')}</div>
-          </div>
-        </div>
+        ${signatureSection}
       `;
-      area.classList.remove('hidden');
-      window.print();
-      area.classList.add('hidden');
+
+      const fileLabel = selectedKelas ? `Kelas_${selectedKelas.replace(/\s+/g, '_')}` : 'Semua_Kelas';
+      generatePdfFromHtml(htmlContent, `Laporan_SIPRESTI_${fileLabel}.pdf`);
     }
 
-    function printStudentCard(studentId) {
+    function downloadStudentCardPdf(studentId) {
       const st = db.students.find(s => s.id === studentId);
       if (!st) return;
       const sum = getStudentScoreSummary(studentId);
       const bk = getBkCounselorByClass(st.kelas);
-      const area = document.getElementById('print-area');
-      area.innerHTML = `
-        <div style="text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:14px;">
-          <div style="font-size:16px;font-weight:800;">${escapeHtml(db.settings.kopSekolah)}</div>
-          <div style="font-size:11px;">${escapeHtml(db.settings.kopAlamat)}</div>
-        </div>
-        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:10px;">KARTU POIN KEDISIPLINAN & PRESTASI SISWA</h3>
-        <p style="font-size:12px;">Nama: <strong>${escapeHtml(st.name)}</strong> | Kelas: <strong>${escapeHtml(st.kelas)}</strong> | Skor Akhir: <strong>${sum.finalScore}</strong></p>
-        <p style="font-size:11px;margin-top:2px;">Guru BK Pengampu: <strong>${escapeHtml(bk && bk.name ? bk.name : '-')}</strong> (NIP: ${escapeHtml(bk && bk.nip ? bk.nip : '-')})</p>
-        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:10px;">
+      const kepsekName = (db.settings.kepalaSekolah || '').trim() || '........................................';
+      const kepsekNip = (db.settings.nipKepsek || '').trim() || '-';
+
+      const htmlContent = `
+        ${buildKopSuratHtml()}
+        <h3 style="text-align:center;font-size:14px;font-weight:bold;margin-bottom:10px;">KARTU POIN KEDISIPLINAN & PRESTASI PESERTA DIDIK</h3>
+        <table style="width:100%;font-size:11px;margin-bottom:10px;border-collapse:collapse;">
+          <tr>
+            <td style="width:18%;padding:2px 0;">Nama Siswa</td>
+            <td style="width:37%;padding:2px 0;">: <strong>${escapeHtml(st.name)}</strong></td>
+            <td style="width:18%;padding:2px 0;">Tahun Pelajaran</td>
+            <td style="width:27%;padding:2px 0;">: ${escapeHtml(db.settings.tahunPelajaran)} (${escapeHtml(db.settings.semester)})</td>
+          </tr>
+          <tr>
+            <td style="padding:2px 0;">NIS / NISN</td>
+            <td style="padding:2px 0;">: ${escapeHtml(st.nisn || '-')}</td>
+            <td style="padding:2px 0;">Skor Awal / Akhir</td>
+            <td style="padding:2px 0;">: ${sum.initial} / <strong>${sum.finalScore} Poin</strong></td>
+          </tr>
+          <tr>
+            <td style="padding:2px 0;">Kelas</td>
+            <td style="padding:2px 0;">: <strong>${escapeHtml(st.kelas)}</strong></td>
+            <td style="padding:2px 0;">Status Pembinaan</td>
+            <td style="padding:2px 0;">: <strong>${escapeHtml(sum.statusLabel)}</strong></td>
+          </tr>
+        </table>
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-top:8px;">
           <thead>
-            <tr>
-              <th style="border:1px solid #333;padding:5px;">Tanggal</th>
-              <th style="border:1px solid #333;padding:5px;">Jenis</th>
-              <th style="border:1px solid #333;padding:5px;">Uraian</th>
-              <th style="border:1px solid #333;padding:5px;">Poin</th>
+            <tr style="background:#f1f5f9;">
+              <th style="border:1px solid #333;padding:5px;width:4%;">No</th>
+              <th style="border:1px solid #333;padding:5px;width:12%;">Tanggal</th>
+              <th style="border:1px solid #333;padding:5px;width:13%;">Jenis</th>
+              <th style="border:1px solid #333;padding:5px;">Uraian & Keterangan</th>
+              <th style="border:1px solid #333;padding:5px;width:17%;">Guru Pencatat</th>
+              <th style="border:1px solid #333;padding:5px;width:18%;">Tindak Lanjut BK</th>
+              <th style="border:1px solid #333;padding:5px;width:8%;">Poin</th>
             </tr>
           </thead>
           <tbody>
-            ${sum.records.map(r => `
+            ${sum.records.length ? sum.records.map((r, idx) => `
               <tr>
-                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.date)}</td>
-                <td style="border:1px solid #333;padding:5px;">${r.type}</td>
-                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.categoryName)}</td>
-                <td style="border:1px solid #333;padding:5px;text-align:center;">${r.type === 'PELANGGARAN' ? '-' : '+'}${r.points}</td>
+                <td style="border:1px solid #333;padding:5px;text-align:center;">${idx + 1}</td>
+                <td style="border:1px solid #333;padding:5px;text-align:center;">${escapeHtml(r.date)}</td>
+                <td style="border:1px solid #333;padding:5px;text-align:center;">${r.type}</td>
+                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.categoryName)}${r.note ? ' - ' + escapeHtml(r.note) : ''}</td>
+                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.createdBy || '-')}</td>
+                <td style="border:1px solid #333;padding:5px;">${escapeHtml(r.bkFollowUp || '-')}</td>
+                <td style="border:1px solid #333;padding:5px;text-align:center;font-weight:bold;">${r.type === 'PELANGGARAN' ? '-' : '+'}${r.points}</td>
               </tr>
-            `).join('')}
+            `).join('') : `<tr><td colspan="7" style="border:1px solid #333;padding:8px;text-align:center;">Belum ada riwayat catatan poin.</td></tr>`}
           </tbody>
         </table>
-        <div style="margin-top:24px;text-align:right;font-size:11px;">
-          <div>Guru BK Pengampu Kelas ${escapeHtml(st.kelas)},</div>
-          <div style="height:50px;"></div>
-          <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(bk && bk.name ? bk.name : '-')}</div>
-          <div>NIP. ${escapeHtml(bk && bk.nip ? bk.nip : '-')}</div>
+        <div style="display:flex;justify-content:space-between;margin-top:26px;font-size:11px;page-break-inside:avoid;">
+          <div>
+            <div>Mengetahui,<br/>Kepala Sekolah</div>
+            <div style="height:50px;"></div>
+            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(kepsekName)}</div>
+            <div>NIP. ${escapeHtml(kepsekNip)}</div>
+          </div>
+          <div>
+            <div>Wates, ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}<br/>Guru BK Pengampu Kelas ${escapeHtml(st.kelas)},</div>
+            <div style="height:50px;"></div>
+            <div style="font-weight:bold;text-decoration:underline;">${escapeHtml(bk && bk.name ? bk.name : '-')}</div>
+            <div>NIP. ${escapeHtml(bk && bk.nip ? bk.nip : '-')}</div>
+          </div>
         </div>
       `;
-      area.classList.remove('hidden');
-      window.print();
-      area.classList.add('hidden');
+
+      generatePdfFromHtml(htmlContent, `Kartu_Poin_${st.name.replace(/\s+/g, '_')}_${st.kelas.replace(/\s+/g, '')}.pdf`);
     }
 
     // =========================================================================
@@ -1870,6 +1994,9 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h3 class="font-bold text-slate-800 text-sm">Daftar Peserta Didik (${db.students.length} Siswa)</h3>
             <div class="flex flex-wrap gap-2">
+              <button onclick="downloadTemplateSiswaExcel()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5">
+                <i class="fa-solid fa-download"></i> Template Excel
+              </button>
               <label class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                 <i class="fa-solid fa-file-import"></i> Import Excel
                 <input type="file" id="import-siswa-excel" accept=".xlsx,.xls" class="hidden" />
@@ -1920,31 +2047,47 @@
         if (!file) return;
         const reader = new FileReader();
         reader.onload = function (evt) {
-          const wb = XLSX.read(evt.target.result, { type: 'binary' });
-          const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet);
-          let added = 0;
-          rows.forEach((row, idx) => {
-            const nama = (row['Nama'] || row['Nama Lengkap'] || row['NAMA'] || '').toString().trim();
-            const kelas = (row['Kelas'] || row['KELAS'] || '').toString().trim().toUpperCase();
-            if (nama && CLASSES.includes(kelas)) {
-              db.students.push({
-                id: 's' + Date.now() + '_' + idx,
-                nisn: (row['NISN'] || row['NIS'] || '').toString().trim(),
-                name: nama,
-                kelas,
-                jk: (row['Jenis Kelamin'] || row['JK'] || '').toString().trim()
-              });
-              added++;
-            }
-          });
-          addLog(`Import ${added} data siswa dari file Excel`);
-          saveDB();
-          renderCurrentPage();
-          showToast(`${added} siswa berhasil diimpor.`, 'success');
+          try {
+            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet);
+            let added = 0;
+
+            rows.forEach((row, idx) => {
+              const nama = (row['Nama'] || row['Nama Lengkap'] || row['NAMA'] || '').toString().trim();
+              const kelas = (row['Kelas'] || row['KELAS'] || '').toString().trim().toUpperCase();
+              if (nama && CLASSES.includes(kelas)) {
+                db.students.push({
+                  id: 's' + Date.now() + '_' + idx,
+                  nisn: (row['NISN'] || row['NIS'] || '').toString().trim(),
+                  name: nama,
+                  kelas,
+                  jk: (row['Jenis Kelamin'] || row['JK'] || '').toString().trim()
+                });
+                added++;
+              }
+            });
+
+            addLog(`Import ${added} data siswa dari file Excel`);
+            saveDB();
+            renderCurrentPage();
+            showToast(`${added} siswa berhasil diimpor.`, 'success');
+          } catch (err) {
+            showToast('Format file Excel tidak dapat dibaca.', 'error');
+          }
         };
         reader.readAsBinaryString(file);
       });
+    }
+
+    function downloadTemplateSiswaExcel() {
+      const sample = [
+        { NISN: '0091234567', 'Nama Lengkap': 'Contoh Nama Siswa', Kelas: 'VII A', 'Jenis Kelamin': 'Laki-laki' }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Siswa');
+      XLSX.writeFile(wb, 'Template_Import_Siswa_SIPRESTI.xlsx');
     }
 
     function openStudentModal(studentId = null) {
@@ -1998,6 +2141,7 @@
         db.students.push({ id: 's' + Date.now(), nisn, name, kelas, jk });
         addLog(`Menambahkan siswa baru ${name} (${kelas})`);
       }
+
       saveDB();
       closeStudentModal();
       renderCurrentPage();
@@ -2007,6 +2151,7 @@
     function confirmDeleteStudent(studentId) {
       const st = db.students.find(s => s.id === studentId);
       if (!st) return;
+
       const modal = document.getElementById('confirm-modal');
       document.getElementById('confirm-message').textContent = `Hapus data siswa "${st.name}" beserta seluruh catatan poinnya?`;
       document.getElementById('confirm-yes-btn').onclick = function () {
@@ -2018,6 +2163,7 @@
         renderCurrentPage();
         showToast('Data siswa berhasil dihapus.', 'success');
       };
+
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
@@ -2051,16 +2197,65 @@
       container.innerHTML = `
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
           <form id="school-settings-form" class="xl:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-5">
-            <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2.5">Pengaturan Kop Surat, Batas Skor & Sistem</h3>
+            <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2.5">Pengaturan Kop Surat, Logo, Batas Skor & Sistem</h3>
+
+            <!-- Upload Gambar Kop Surat Resmi (Banner Full Width) -->
+            <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <label class="block text-xs font-bold text-slate-800">Gambar Kop Surat Resmi (Banner Cetak PDF / Print)</label>
+                  <p class="text-[11px] text-slate-500">Unggah gambar kop surat utuh (PNG/JPG) yang akan ditampilkan di bagian atas setiap cetakan resmi. Jika kosong, sistem otomatis menggunakan kop teks di bawah.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <label class="px-3.5 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5 shadow-xs">
+                    <i class="fa-solid fa-image"></i> Upload Kop Surat
+                    <input type="file" id="set-kop-image-file" accept="image/*" class="hidden" />
+                  </label>
+                  ${settings.kopImage ? `<button type="button" onclick="removeKopImage()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold">Hapus Kop</button>` : ''}
+                </div>
+              </div>
+              ${settings.kopImage ? `
+                <div class="p-2 bg-white rounded-xl border border-slate-200">
+                  <img src="${settings.kopImage}" alt="Pratinjau Kop Surat" class="w-full max-h-32 object-contain mx-auto" />
+                </div>
+              ` : `<div class="text-[11px] text-slate-400 italic">Belum ada gambar kop surat yang diunggah (menggunakan format kop teks).</div>`}
+            </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
-                <input type="text" id="set-sekolah" value="${escapeHtml(settings.kopSekolah)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Instansi Kop Surat</label>
+                <textarea id="set-instansi" rows="2" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs">${escapeHtml(settings.kopInstansi)}</textarea>
+              </div>
+              <div class="space-y-2">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Sekolah</label>
+                  <input type="text" id="set-sekolah" value="${escapeHtml(settings.kopSekolah)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
+                  <input type="text" id="set-alamat" value="${escapeHtml(settings.kopAlamat)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Kepala Sekolah</label>
+                <input type="text" id="set-kepsek" value="${escapeHtml(settings.kepalaSekolah || '')}" placeholder="Contoh: Drs. Ahmad Subagyo, M.Pd." class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
               </div>
               <div>
-                <label class="block text-xs font-semibold text-slate-600 mb-1">Alamat Sekolah</label>
-                <input type="text" id="set-alamat" value="${escapeHtml(settings.kopAlamat)}" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+                <label class="block text-xs font-semibold text-slate-600 mb-1">NIP Kepala Sekolah</label>
+                <input type="text" id="set-nip-kepsek" value="${escapeHtml(settings.nipKepsek || '')}" placeholder="Contoh: 19700101 199802 1 001" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-xs" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Logo Sekolah (PNG/JPG)</label>
+                <div class="flex items-center gap-2">
+                  <label class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-semibold cursor-pointer">
+                    Pilih Logo
+                    <input type="file" id="set-logo-file" accept="image/*" class="hidden" />
+                  </label>
+                  ${settings.schoolLogo ? `<button type="button" onclick="removeSchoolLogo()" class="text-xs text-rose-600 hover:underline">Hapus</button>` : `<span class="text-[11px] text-slate-400">Default ikon</span>`}
+                </div>
               </div>
             </div>
 
@@ -2151,25 +2346,89 @@
             </div>
           </form>
 
+          <!-- Kolom Kanan: Kelola Kategori Pelanggaran & Prestasi -->
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
-            <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2">Daftar Kategori Pelanggaran & Prestasi</h3>
-            <div class="space-y-2 max-h-[540px] overflow-y-auto text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+              <h3 class="font-bold text-slate-800 text-sm">Kategori Pelanggaran & Prestasi</h3>
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="downloadTemplateKategoriExcel()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-[11px] font-semibold flex items-center gap-1">
+                  <i class="fa-solid fa-download"></i> Template
+                </button>
+                <label class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold cursor-pointer flex items-center gap-1">
+                  <i class="fa-solid fa-file-import"></i> Import Excel
+                  <input type="file" id="import-kategori-excel" accept=".xlsx,.xls" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <form id="add-category-form" class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+              <p class="font-bold text-slate-700">+ Tambah Kategori Baru</p>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="cat-type" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white">
+                  <option value="PELANGGARAN">Pelanggaran (-)</option>
+                  <option value="PRESTASI">Prestasi (+)</option>
+                </select>
+                <input type="text" id="cat-code" required placeholder="Kode (mis. P-08)" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <input type="text" id="cat-name" required placeholder="Nama jenis pelanggaran / prestasi..." class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+              <div class="flex gap-2">
+                <input type="number" id="cat-points" required min="1" placeholder="Poin" class="w-24 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                <button type="submit" class="flex-1 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Tambah Kategori</button>
+              </div>
+            </form>
+
+            <div class="space-y-2 max-h-[440px] overflow-y-auto text-xs">
               ${db.violationCategories.map(c => `
-                <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 flex justify-between items-center">
+                <div class="p-2.5 rounded-xl bg-rose-50/70 border border-rose-200 flex justify-between items-center gap-2">
                   <span><strong>${escapeHtml(c.code)}</strong> - ${escapeHtml(c.name)}</span>
-                  <span class="font-bold text-rose-700">-${c.points}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-bold text-rose-700">-${c.points}</span>
+                    <button type="button" onclick="deleteCategory('PELANGGARAN', '${c.id}')" class="text-rose-500 hover:text-rose-700" title="Hapus Kategori"><i class="fa-solid fa-trash-can"></i></button>
+                  </div>
                 </div>
               `).join('')}
+
               ${db.achievementCategories.map(c => `
-                <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center">
+                <div class="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200 flex justify-between items-center gap-2">
                   <span><strong>${escapeHtml(c.code)}</strong> - ${escapeHtml(c.name)}</span>
-                  <span class="font-bold text-emerald-700">+${c.points}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-bold text-emerald-700">+${c.points}</span>
+                    <button type="button" onclick="deleteCategory('PRESTASI', '${c.id}')" class="text-rose-500 hover:text-rose-700" title="Hapus Kategori"><i class="fa-solid fa-trash-can"></i></button>
+                  </div>
                 </div>
               `).join('')}
             </div>
           </div>
         </div>
       `;
+
+      document.getElementById('set-kop-image-file').addEventListener('change', function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          db.settings.kopImage = evt.target.result;
+          addLog('Mengunggah gambar kop surat resmi sekolah');
+          saveDB();
+          renderCurrentPage();
+          showToast('Gambar kop surat berhasil diunggah.', 'success');
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('set-logo-file').addEventListener('change', function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          db.settings.schoolLogo = evt.target.result;
+          saveDB();
+          syncSchoolBranding();
+          renderCurrentPage();
+          showToast('Logo sekolah berhasil diperbarui.', 'success');
+        };
+        reader.readAsDataURL(file);
+      });
 
       [0, 1].forEach(idx => {
         const otherIdx = idx === 0 ? 1 : 0;
@@ -2192,8 +2451,11 @@
         const bk1Classes = Array.from(document.querySelectorAll('input[name="bk-0-classes"]:checked')).map(el => el.value);
         const bk2Classes = Array.from(document.querySelectorAll('input[name="bk-1-classes"]:checked')).map(el => el.value);
 
+        db.settings.kopInstansi = document.getElementById('set-instansi').value.trim();
         db.settings.kopSekolah = document.getElementById('set-sekolah').value.trim();
         db.settings.kopAlamat = document.getElementById('set-alamat').value.trim();
+        db.settings.kepalaSekolah = document.getElementById('set-kepsek').value.trim();
+        db.settings.nipKepsek = document.getElementById('set-nip-kepsek').value.trim();
         db.settings.tahunPelajaran = document.getElementById('set-tp').value.trim();
         db.settings.semester = document.getElementById('set-semester').value;
         db.settings.initialScore = Number(document.getElementById('set-initial').value) || 100;
@@ -2219,6 +2481,114 @@
         syncSchoolBranding();
         showToast('Pengaturan kop surat & sistem berhasil disimpan.', 'success');
       });
+
+      document.getElementById('add-category-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const type = document.getElementById('cat-type').value;
+        const code = document.getElementById('cat-code').value.trim();
+        const name = document.getElementById('cat-name').value.trim();
+        const points = Number(document.getElementById('cat-points').value) || 5;
+
+        if (type === 'PELANGGARAN') {
+          db.violationCategories.push({ id: 'vc' + Date.now(), code, name, points, level: points >= 30 ? 'Berat' : (points >= 15 ? 'Sedang' : 'Ringan') });
+        } else {
+          db.achievementCategories.push({ id: 'ac' + Date.now(), code, name, points });
+        }
+
+        addLog(`Menambahkan kategori ${type}: ${code} - ${name} (${points} poin)`);
+        saveDB();
+        renderCurrentPage();
+        showToast('Kategori baru berhasil ditambahkan.', 'success');
+      });
+
+      document.getElementById('import-kategori-excel').addEventListener('change', function (e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          try {
+            const wb = XLSX.read(evt.target.result, { type: 'binary' });
+            const sheet = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(sheet);
+            let added = 0;
+
+            rows.forEach((row, idx) => {
+              const rawJenis = (row['Jenis'] || row['Tipe'] || row['JENIS'] || '').toString().trim().toUpperCase();
+              const kode = (row['Kode'] || row['KODE'] || '').toString().trim();
+              const nama = (row['Nama Kategori'] || row['Nama'] || row['Uraian'] || row['NAMA'] || '').toString().trim();
+              const poin = Math.abs(Number(row['Poin'] || row['POIN'] || row['Bobot'] || 0));
+
+              if (nama && poin > 0) {
+                const isPrestasi = rawJenis.includes('PRESTASI') || kode.toUpperCase().startsWith('PR');
+                if (isPrestasi) {
+                  db.achievementCategories.push({
+                    id: 'ac' + Date.now() + '_' + idx,
+                    code: kode || `PR-${db.achievementCategories.length + 1}`,
+                    name: nama,
+                    points: poin
+                  });
+                } else {
+                  db.violationCategories.push({
+                    id: 'vc' + Date.now() + '_' + idx,
+                    code: kode || `P-${db.violationCategories.length + 1}`,
+                    name: nama,
+                    points: poin,
+                    level: poin >= 30 ? 'Berat' : (poin >= 15 ? 'Sedang' : 'Ringan')
+                  });
+                }
+                added++;
+              }
+            });
+
+            addLog(`Import ${added} kategori poin dari file Excel`);
+            saveDB();
+            renderCurrentPage();
+            showToast(`${added} kategori berhasil diimpor dari Excel.`, 'success');
+          } catch (err) {
+            showToast('Format file Excel kategori tidak dapat dibaca.', 'error');
+          }
+        };
+        reader.readAsBinaryString(file);
+      });
+    }
+
+    function downloadTemplateKategoriExcel() {
+      const sample = [
+        { Jenis: 'PELANGGARAN', Kode: 'P-08', 'Nama Kategori': 'Tidak mengikuti kegiatan upacara bendera tanpa izin', Poin: 10 },
+        { Jenis: 'PRESTASI', Kode: 'PR-06', 'Nama Kategori': 'Juara Lomba Kebersihan Kelas', Poin: 15 }
+      ];
+      const ws = XLSX.utils.json_to_sheet(sample);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Template_Kategori');
+      XLSX.writeFile(wb, 'Template_Import_Kategori_SIPRESTI.xlsx');
+    }
+
+    function removeSchoolLogo() {
+      db.settings.schoolLogo = '';
+      saveDB();
+      syncSchoolBranding();
+      renderCurrentPage();
+      showToast('Logo sekolah dikembalikan ke default.', 'info');
+    }
+
+    function removeKopImage() {
+      db.settings.kopImage = '';
+      addLog('Menghapus gambar kop surat kustom');
+      saveDB();
+      renderCurrentPage();
+      showToast('Gambar kop surat dihapus (kembali ke kop teks).', 'info');
+    }
+
+    function deleteCategory(type, catId) {
+      if (type === 'PELANGGARAN') {
+        db.violationCategories = db.violationCategories.filter(c => c.id !== catId);
+      } else {
+        db.achievementCategories = db.achievementCategories.filter(c => c.id !== catId);
+      }
+      addLog(`Menghapus kategori ${type} ID ${catId}`);
+      saveDB();
+      renderCurrentPage();
+      showToast('Kategori berhasil dihapus.', 'success');
     }
 
     // =========================================================================
@@ -2229,6 +2599,26 @@
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2">Daftar Akun Pengguna Aplikasi</h3>
+
+            <form id="add-user-form" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+              <p class="font-bold text-slate-700">+ Tambah Akun Pengguna Baru</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" id="usr-name" required placeholder="Nama Lengkap & Gelar" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                <select id="usr-role" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white">
+                  <option value="GURU">Guru / Wali Kelas</option>
+                  <option value="GURU_BK">Guru BK</option>
+                  <option value="ADMIN">Administrator</option>
+                </select>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" id="usr-username" required placeholder="Username / NIP Login" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white" />
+                <input type="text" id="usr-password" required placeholder="Kata Sandi" class="px-3 py-1.5 border border-slate-300 rounded-lg bg-white" />
+              </div>
+              <div class="flex justify-end">
+                <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white font-semibold">Simpan Akun</button>
+              </div>
+            </form>
+
             <div class="space-y-2 text-xs">
               ${db.users.map(u => `
                 <div class="p-3 rounded-xl border border-slate-200 flex items-center justify-between">
@@ -2236,6 +2626,7 @@
                     <p class="font-bold text-slate-800">${escapeHtml(u.name)} <span class="text-blue-700">(${u.role})</span></p>
                     <p class="text-slate-500">Username: <strong>${escapeHtml(u.username)}</strong></p>
                   </div>
+                  ${u.id !== 'u1' ? `<button onclick="deleteUserAccount('${u.id}')" class="text-rose-600 font-semibold hover:underline">Hapus</button>` : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-500">Utama</span>`}
                 </div>
               `).join('')}
             </div>
@@ -2243,7 +2634,7 @@
 
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
             <h3 class="font-bold text-slate-800 text-sm border-b border-slate-200 pb-2">Log Aktivitas Sistem</h3>
-            <div class="space-y-2 max-h-96 overflow-y-auto text-xs">
+            <div class="space-y-2 max-h-[460px] overflow-y-auto text-xs">
               ${db.logs.map(l => `
                 <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
                   <div class="flex justify-between text-[10px] text-slate-400">
@@ -2257,6 +2648,34 @@
           </div>
         </div>
       `;
+
+      document.getElementById('add-user-form').addEventListener('submit', function (e) {
+        e.preventDefault();
+        const name = document.getElementById('usr-name').value.trim();
+        const role = document.getElementById('usr-role').value;
+        const username = document.getElementById('usr-username').value.trim();
+        const password = document.getElementById('usr-password').value;
+
+        if (db.users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+          showToast('Username sudah digunakan oleh akun lain.', 'error');
+          return;
+        }
+
+        db.users.push({ id: 'u' + Date.now(), username, password, name, role, nip: '-' });
+        addLog(`Menambahkan akun pengguna baru: ${name} (${role})`);
+        saveDB();
+        renderCurrentPage();
+        showToast('Akun pengguna baru berhasil dibuat.', 'success');
+      });
+    }
+
+    function deleteUserAccount(userId) {
+      if (userId === 'u1') return;
+      db.users = db.users.filter(u => u.id !== userId);
+      addLog(`Menghapus akun pengguna ID ${userId}`);
+      saveDB();
+      renderCurrentPage();
+      showToast('Akun pengguna berhasil dihapus.', 'success');
     }
 
     // =========================================================================
